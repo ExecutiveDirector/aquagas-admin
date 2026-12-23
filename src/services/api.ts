@@ -71,7 +71,6 @@ api.interceptors.request.use(
     console.log('🔑 Token present:', !!token);
     
     if (token) {
-      console.log('🔑 Token preview:', token.substring(0, 20) + '...');
       
       // Token expiration check
       try {
@@ -111,7 +110,7 @@ api.interceptors.request.use(
     return config;
   },
   (error) => {
-    console.error('❌ API Request Error:', error);
+    console.error('❌ API Request Error:', error instanceof Error ? error.message : 'Request failed');
     return Promise.reject(error);
   }
 );
@@ -132,7 +131,6 @@ api.interceptors.response.use(
       url: error.config?.url,
       method: error.config?.method?.toUpperCase(),
       message: error.message,
-      data: error.response?.data,
     });
     
     // Enhanced debugging for 401 errors
@@ -140,8 +138,6 @@ api.interceptors.response.use(
       console.group('🚫 401 UNAUTHORIZED - Detailed Analysis');
       console.log('URL:', error.config?.url);
       console.log('Method:', error.config?.method?.toUpperCase());
-      console.log('Headers sent:', error.config?.headers);
-      console.log('Server response:', error.response?.data);
       
       const token = localStorage.getItem('token');
       if (token) {
@@ -155,9 +151,7 @@ api.interceptors.response.use(
           const payload = JSON.parse(atob(token.split('.')[1])) as JwtPayload;
           const now = Math.floor(Date.now() / 1000);
           
-          console.log('Token payload:', payload);
-          console.log('Token expired:', payload.exp < now);
-          console.log('Token expires at:', new Date(payload.exp * 1000).toISOString());
+          // Do not log JWT claims or token-derived session data.
         } catch (e) {
           console.log('Token parsing failed:', e instanceof Error ? e.message : e);
         }
@@ -172,7 +166,6 @@ api.interceptors.response.use(
       console.group('🚫 403 FORBIDDEN - Access Denied');
       console.log('This means authentication passed but authorization failed');
       console.log('Check user role and permissions');
-      console.log('User info:', localStorage.getItem('userInfo'));
       console.groupEnd();
     }
     
@@ -221,7 +214,7 @@ export async function testApiConnection(): Promise<{
     console.log('🧪 API test successful:', response.data);
     return { success: true, data: response.data };
   } catch (error: any) {
-    console.error('🧪 API test failed:', error);
+    console.error('🧪 API test failed:', error instanceof Error ? error.message : 'API test failed');
     return {
       success: false,
       error: error.response?.data || error.message,
@@ -238,17 +231,14 @@ export async function login(email: string, password: string): Promise<LoginRespo
   try {
     console.log('🔐 Attempting login to /v1/auth/login');
     const response = await api.post<LoginResponse>('/v1/auth/login', { email, password });
-    console.log('🔐 Login successful:', response.data);
 
     const { token, account, role, admin_role, ...rest } = response.data;
 
     if (token) {
       localStorage.setItem('token', token);
-      console.log('💾 Token stored successfully');
 
       const userInfo = { account, role, admin_role, ...rest };
       localStorage.setItem('userInfo', JSON.stringify(userInfo));
-      console.log('💾 User info stored:', userInfo);
 
       if (account) {
         localStorage.setItem('account', JSON.stringify(account));
@@ -257,7 +247,7 @@ export async function login(email: string, password: string): Promise<LoginRespo
 
     return response.data;
   } catch (error) {
-    console.error('🔐 Login failed:', error);
+    console.error('🔐 Login failed:', error instanceof Error ? error.message : 'Authentication failed');
     throw error;
   }
 }
