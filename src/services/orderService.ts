@@ -101,7 +101,7 @@ export async function updateOrderStatus(
   notes?: string
 ): Promise<ApiResponse> {
   try {
-    const res = await api.put(`/v1/admin/orders/${orderId}/status`, { status, notes });
+    const res = await api.put(`/v1/admin/orders/${orderId}/status`, { status, ...(notes ? { reason: notes } : {}) });
     console.log('📦 Updated order status:', res.data);
     return res.data;
   } catch (error: any) {
