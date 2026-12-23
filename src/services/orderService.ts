@@ -333,17 +333,21 @@ export async function partialRefund(
   items: string[],
   reason: string
 ): Promise<ApiResponse> {
+  // The backend accepts an amount/reason refund request, not item-level
+  // allocations. Fail closed rather than silently ignoring the selected items.
+  if (items.length > 0) {
+    throw new Error('Item-level refunds are not supported by the backend. Submit an amount-only refund request for finance review.');
+  }
   try {
     const res = await api.post(`/v1/admin/orders/${orderId}/refund`, {
       amount,
-      items,
       reason
     });
-    console.log('💰 Partially refunded order:', res.data);
+    console.log('💰 Refund request submitted:', res.data);
     return res.data;
   } catch (error: any) {
-    console.error('💰 Partial refund error:', error);
-    throw new Error(error?.response?.data?.error || 'Failed to process partial refund');
+    console.error('💰 Refund request error:', error);
+    throw new Error(error?.response?.data?.error || 'Failed to submit refund request');
   }
 }
 
