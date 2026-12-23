@@ -26,6 +26,10 @@ test('search, analytics, stats and refunds use registered backend endpoints', ()
   assert.ok(source.includes("/v1/admin/orders/${orderId}/refund"));
 });
 
+test('admin status notes use the backend reason field', () => {
+  assert.ok(source.includes("{ status, ...(notes ? { reason: notes } : {}) }"));
+});
+
 test('status filters are translated to the backend order_status query key', () => {
   assert.ok(source.includes("params.order_status = filters.status"));
   assert.ok(source.includes("delete params.status"));
