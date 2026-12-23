@@ -90,6 +90,11 @@ export interface Refund {
   transaction?: { transaction_id: string; transaction_ref: string; amount: number; payment_gateway: string };
   user?: { user_id: string; first_name: string; last_name: string; phone_number: string };
   order?: { order_id: string; order_number: string };
+  vendor_refund_amount?: number | string | null;
+  rider_delivery_refund_amount?: number | string | null;
+  platform_refund_amount?: number | string | null;
+  allocation_note?: string | null;
+  rider_entitlement_not_earned?: boolean;
 }
 
 export async function getRefunds(
@@ -113,7 +118,7 @@ export async function getRefunds(
 
 export async function approveRefund(
   refundId: string,
-  opts: { admin_note?: string; destination?: 'wallet' | 'mpesa'; phone_number?: string } = {}
+  opts: { admin_note?: string; destination?: 'wallet' | 'mpesa'; phone_number?: string; vendor_refund_amount?: number; rider_delivery_refund_amount?: number; platform_refund_amount?: number; allocation_note?: string; rider_entitlement_not_earned?: boolean } = {}
 ): Promise<ApiResponse> {
   try {
     const res = await api.put(`/v1/admin/finance/refunds/${refundId}`, { status: 'approved', ...opts });
