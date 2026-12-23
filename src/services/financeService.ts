@@ -137,6 +137,31 @@ export async function completeRefund(refundId: string, gateway_reference: string
   }
 }
 
+export async function recordAlreadyPaidOrderRefund(
+  orderId: string,
+  data: {
+    amount: number;
+    reason: string;
+    external_reference: string;
+    vendor_refund_amount: number;
+    rider_delivery_refund_amount: number;
+    platform_refund_amount: number;
+    allocation_note?: string;
+    rider_entitlement_not_earned?: boolean;
+  }
+): Promise<ApiResponse> {
+  try {
+    const res = await api.post(`/v1/admin/orders/${orderId}/refund`, {
+      already_paid: true,
+      ...data,
+    });
+    return res.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to record externally paid refund');
+  }
+}
+
+
 export async function retryRefund(refundId: string): Promise<ApiResponse> {
   try {
     const res = await api.put(`/v1/admin/finance/refunds/${refundId}`, { status: 'retry' });
