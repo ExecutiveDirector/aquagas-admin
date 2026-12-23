@@ -152,6 +152,10 @@ const Finance: React.FC = () => {
   const [approvingRefund, setApprovingRefund] = useState<Refund | null>(null);
   const [approveDest, setApproveDest] = useState<'wallet' | 'mpesa'>('mpesa');
   const [approvePhone, setApprovePhone] = useState('');
+  const [vendorRefundAmount, setVendorRefundAmount] = useState('0');
+  const [riderDeliveryRefundAmount, setRiderDeliveryRefundAmount] = useState('0');
+  const [refundAllocationNote, setRefundAllocationNote] = useState('');
+  const [riderEntitlementNotEarned, setRiderEntitlementNotEarned] = useState(false);
 
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [payoutPage, setPayoutPage] = useState(1);
@@ -262,16 +266,40 @@ const Finance: React.FC = () => {
     setApprovingRefund(refund);
     setApproveDest('mpesa');
     setApprovePhone(refund.user?.phone_number || '');
+    setVendorRefundAmount('0');
+    setRiderDeliveryRefundAmount('0');
+    setRefundAllocationNote('');
+    setRiderEntitlementNotEarned(false);
   };
 
   const confirmApproveRefund = async () => {
     if (!approvingRefund) return;
     const refund = approvingRefund;
+    const vendorAmount = Number(vendorRefundAmount || 0);
+    const riderAmount = Number(riderDeliveryRefundAmount || 0);
+    const platformAmount = Math.round((Number(refund.amount) - vendorAmount - riderAmount) * 100) / 100;
+    if ([vendorAmount, riderAmount, platformAmount].some((value) => !Number.isFinite(value) || value < 0)) {
+      toast.error('Refund allocation amounts must be valid and cannot exceed the refund total');
+      return;
+    }
+    if ((vendorAmount > 0 || riderAmount > 0) && !refundAllocationNote.trim()) {
+      toast.error('Add an allocation reason for vendor or rider earnings reversals');
+      return;
+    }
+    if (riderAmount > 0 && !riderEntitlementNotEarned) {
+      toast.error('Confirm that the rider delivery entitlement was not earned');
+      return;
+    }
     setRefundActionId(refund.refund_id);
     try {
       const res: any = await approveRefund(refund.refund_id, {
         destination: approveDest,
         phone_number: approveDest === 'mpesa' ? approvePhone : undefined,
+        vendor_refund_amount: vendorAmount,
+        rider_delivery_refund_amount: riderAmount,
+        platform_refund_amount: platformAmount,
+        allocation_note: refundAllocationNote.trim() || undefined,
+        rider_entitlement_not_earned: riderEntitlementNotEarned,
       });
       toast.success(res?.message || 'Refund approved');
       setApprovingRefund(null);
@@ -948,6 +976,39 @@ const Finance: React.FC = () => {
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
               />
             )}
+            <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
+              <div>
+                <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Refund allocation (KES)</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Only allocate amounts to a vendor or rider when their earning is actually being reversed. The remaining amount is absorbed by AquaGas as goodwill.</p>
+              </div>
+              <label className="block text-sm text-gray-700 dark:text-gray-300">
+                Vendor product component
+                <input type="number" min="0" max={Number(approvingRefund.amount)} step="0.01" value={vendorRefundAmount}
+                  onChange={(e) => setVendorRefundAmount(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100" />
+              </label>
+              <label className="block text-sm text-gray-700 dark:text-gray-300">
+                Rider delivery component
+                <input type="number" min="0" max={Number(approvingRefund.amount)} step="0.01" value={riderDeliveryRefundAmount}
+                  onChange={(e) => setRiderDeliveryRefundAmount(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100" />
+              </label>
+              {Number(riderDeliveryRefundAmount) > 0 && (
+                <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+                  <input type="checkbox" checked={riderEntitlementNotEarned} onChange={(e) => setRiderEntitlementNotEarned(e.target.checked)} className="mt-1" />
+                  <span>I confirm the rider did not earn this delivery entitlement. This is required before any rider earnings reversal.</span>
+                </label>
+              )}
+              <label className="block text-sm text-gray-700 dark:text-gray-300">
+                Reason for vendor/rider allocation
+                <textarea rows={2} value={refundAllocationNote} onChange={(e) => setRefundAllocationNote(e.target.value)}
+                  placeholder="Explain why the vendor or rider earning is being reversed"
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100" />
+              </label>
+              <p className="text-sm font-medium text-gray-800 dark:text-gray-100">
+                AquaGas goodwill: {formatKES(Math.round((Number(approvingRefund.amount) - Number(vendorRefundAmount || 0) - Number(riderDeliveryRefundAmount || 0)) * 100) / 100)}
+              </p>
+            </div>
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={() => setApprovingRefund(null)} className="px-4 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200">
                 Cancel
