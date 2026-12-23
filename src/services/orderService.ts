@@ -32,7 +32,7 @@ export async function listOrders(
 
 export async function getOrderById(orderId: string): Promise<ApiResponse> {
   try {
-    const res = await api.get(`/v1/admin/orders/${orderId}`);
+    const res = await api.get(`/v1/orders/${orderId}`);
     console.log('📦 Fetched order details:', res.data);
     return res.data;
   } catch (error: any) {
@@ -67,7 +67,7 @@ export async function updateOrder(
   updates: Partial<Order>
 ): Promise<ApiResponse> {
   try {
-    const res = await api.put(`/v1/admin/orders/${orderId}`, updates);
+    const res = await api.put(`/v1/orders/${orderId}`, updates);
     console.log('📦 Updated order:', res.data);
     return res.data;
   } catch (error: any) {
@@ -78,7 +78,7 @@ export async function updateOrder(
 
 export async function cancelOrder(orderId: string, reason: string): Promise<ApiResponse> {
   try {
-    const res = await api.post(`/v1/admin/orders/${orderId}/cancel`, { reason });
+    const res = await api.put(`/v1/orders/${orderId}/cancel`, { reason });
     console.log('❌ Cancelled order:', res.data);
     return res.data;
   } catch (error: any) {
@@ -162,7 +162,7 @@ export async function reassignRider(
   newRiderId: string
 ): Promise<ApiResponse> {
   try {
-    const res = await api.put(`/v1/admin/orders/${orderId}/reassign-rider`, {
+    const res = await api.post(`/v1/admin/orders/${orderId}/assign-rider`, {
       rider_id: newRiderId
     });
     console.log('🔄 Reassigned rider:', res.data);
@@ -238,7 +238,7 @@ export async function removeOrderItem(orderId: string, itemId: string): Promise<
 
 export async function getOrderTracking(orderId: string): Promise<ApiResponse> {
   try {
-    const res = await api.get(`/v1/admin/orders/${orderId}/tracking`);
+    const res = await api.get(`/v1/orders/${orderId}/rider-location`);
     console.log('📍 Fetched order tracking:', res.data);
     return res.data;
   } catch (error: any) {
@@ -267,7 +267,7 @@ export async function updateOrderLocation(
 
 export async function getOrderHistory(orderId: string): Promise<ApiResponse> {
   try {
-    const res = await api.get(`/v1/admin/orders/${orderId}/history`);
+    const res = await api.get(`/v1/admin/orders/${orderId}/timeline`);
     console.log('📜 Fetched order history:', res.data);
     return res.data;
   } catch (error: any) {
@@ -330,7 +330,7 @@ export async function partialRefund(
   reason: string
 ): Promise<ApiResponse> {
   try {
-    const res = await api.post(`/v1/admin/orders/${orderId}/partial-refund`, {
+    const res = await api.post(`/v1/admin/orders/${orderId}/refund`, {
       amount,
       items,
       reason
@@ -363,7 +363,7 @@ export async function deleteOrderReview(
   reviewId: string
 ): Promise<ApiResponse> {
   try {
-    const res = await api.delete(`/v1/admin/orders/${orderId}/reviews/${reviewId}`);
+    const res = await api.delete(`/v1/reviews/${reviewId}`);
     console.log('🗑️ Deleted order review:', res.data);
     return res.data;
   } catch (error: any) {
@@ -383,7 +383,7 @@ export async function getOrderAnalytics(filters?: {
   rider_id?: string;
 }): Promise<ApiResponse> {
   try {
-    const res = await api.get('/v1/admin/orders/analytics', { params: filters });
+    const res = await api.get('/v1/analytics/orders', { params: filters });
     console.log('📊 Fetched order analytics:', res.data);
     return res.data;
   } catch (error: any) {
@@ -394,7 +394,7 @@ export async function getOrderAnalytics(filters?: {
 
 export async function getOrderStats(period: 'today' | 'week' | 'month' | 'year' = 'today'): Promise<ApiResponse> {
   try {
-    const res = await api.get('/v1/admin/orders/stats', { params: { period } });
+    const res = await api.get('/v1/admin/orders/status-summary');
     console.log('📈 Fetched order stats:', res.data);
     return res.data;
   } catch (error: any) {
@@ -464,7 +464,7 @@ export async function bulkAssignRider(
 
 export async function searchOrders(query: string): Promise<ApiResponse> {
   try {
-    const res = await api.get('/v1/admin/orders/search', { params: { q: query } });
+    const res = await api.get('/v1/admin/orders', { params: { page: 1, limit: 20, search: query } });
     console.log('🔍 Search results:', res.data);
     return res.data;
   } catch (error: any) {
