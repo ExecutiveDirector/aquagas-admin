@@ -38,3 +38,10 @@ test('status filters are translated to the backend order_status query key', () =
 test('order items are read from the authorized order-detail response', () => {
   assert.ok(source.includes("data: order?.order_items || []"));
 });
+
+test('item-level partial refunds fail closed because the backend accepts amount-only requests', () => {
+  assert.ok(source.includes('if (items.length > 0)'));
+  assert.ok(source.includes('Item-level refunds are not supported by the backend'));
+  assert.ok(source.includes('amount,\n      reason'));
+  assert.ok(!source.includes('      items,\n      reason'));
+});
