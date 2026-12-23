@@ -45,3 +45,16 @@ test('item-level partial refunds fail closed because the backend accepts amount-
   assert.ok(source.includes('amount,\n      reason'));
   assert.ok(!source.includes('      items,\n      reason'));
 });
+
+test('external already-paid refund reconciliation uses the finance-gated order refund route', () => {
+  const financeSource = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'services', 'financeService.ts'),
+    'utf8',
+  );
+  assert.ok(financeSource.includes("api.post(`/v1/admin/orders/${orderId}/refund`"));
+  assert.ok(financeSource.includes('already_paid: true'));
+  assert.ok(financeSource.includes('external_reference: string'));
+  assert.ok(financeSource.includes('vendor_refund_amount: number'));
+  assert.ok(financeSource.includes('rider_delivery_refund_amount: number'));
+  assert.ok(financeSource.includes('platform_refund_amount: number'));
+});
