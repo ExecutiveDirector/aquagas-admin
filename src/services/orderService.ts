@@ -21,6 +21,10 @@ export async function listOrders(
 ): Promise<ApiResponse> {
   try {
     const params: any = { page, limit, ...filters };
+    if (filters?.status) {
+      params.order_status = filters.status;
+      delete params.status;
+    }
     const res = await api.get('/v1/admin/orders', { params });
     console.log('📦 Fetched orders:', res.data);
     return res.data;
@@ -179,9 +183,9 @@ export async function reassignRider(
 
 export async function getOrderItems(orderId: string): Promise<ApiResponse> {
   try {
-    const res = await api.get(`/v1/admin/orders/${orderId}/items`);
-    console.log('📦 Fetched order items:', res.data);
-    return res.data;
+    const res = await api.get(`/v1/orders/${orderId}`);
+    const order = res.data?.data || res.data?.order || res.data;
+    return { ...res.data, data: order?.order_items || [] };
   } catch (error: any) {
     console.error('📦 Get order items error:', error);
     throw new Error(error?.response?.data?.error || 'Failed to fetch order items');
@@ -392,8 +396,9 @@ export async function getOrderAnalytics(filters?: {
   }
 }
 
-export async function getOrderStats(period: 'today' | 'week' | 'month' | 'year' = 'today'): Promise<ApiResponse> {
+export async function getOrderStats(_period: 'today' | 'week' | 'month' | 'year' = 'today'): Promise<ApiResponse> {
   try {
+    // The backend exposes a status summary, not period-specific order stats.
     const res = await api.get('/v1/admin/orders/status-summary');
     console.log('📈 Fetched order stats:', res.data);
     return res.data;
