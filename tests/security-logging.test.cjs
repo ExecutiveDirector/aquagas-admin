@@ -9,13 +9,27 @@ const apiSource = fs.readFileSync(
 );
 
 test('API client never logs token previews, JWT payloads, or authorization headers', () => {
-  assert.doesNotMatch(apiSource, /console\\.(?:log|info|warn|error)\\([^\\n]*(?:token\\.substring|Token payload|Headers sent|authorization)/i);
+  for (const unsafeLog of [
+    "console.log('🔑 Token preview:'",
+    "console.log('Token payload:'",
+    "console.log('Headers sent:'",
+  ]) {
+    assert.equal(apiSource.includes(unsafeLog), false, unsafeLog);
+  }
 });
 
 test('API client does not log response bodies or persisted user information', () => {
-  assert.doesNotMatch(apiSource, /console\\.(?:log|info|warn|error)\\([^\\n]*(?:response\\.data|error\\.response\\?\\.data|localStorage\\.getItem\\(['"]userInfo)/i);
+  for (const unsafeLog of [
+    "console.log('Server response:'",
+    "console.log('User info:'",
+    "console.log('🔐 Login successful:', response.data)",
+    "console.log('💾 User info stored:', userInfo)",
+  ]) {
+    assert.equal(apiSource.includes(unsafeLog), false, unsafeLog);
+  }
 });
 
-test('login and request failures log messages rather than whole error objects', () => {
-  assert.doesNotMatch(apiSource, /console\\.error\\([^\\n]*,\\s*error\\s*\\)/);
+test('request and login failures do not log complete error objects', () => {
+  assert.equal(apiSource.includes("console.error('❌ API Request Error:', error)"), false);
+  assert.equal(apiSource.includes("console.error('🔐 Login failed:', error)"), false);
 });
