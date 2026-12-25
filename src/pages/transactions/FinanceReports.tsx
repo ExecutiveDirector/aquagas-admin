@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, AlertTriangle, ArrowDownToLine, BarChart3, CheckCircle2, Clock3, FileSpreadsheet, FileText, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowDownToLine, BarChart3, BookOpen, CheckCircle2, Clock3, FileSpreadsheet, FileText, Plus, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { exportFinanceData, getFinancialSummary } from '../../services/financeService';
+import { createFinanceAccount, exportFinanceData, getFinanceAccounts, getFinanceJournals, getFinancialSummary } from '../../services/financeService';
 
 type ExportType = 'transactions' | 'refunds' | 'payouts' | 'accounts' | 'wallet_transactions';
 type Row = Record<string, any>;
@@ -58,6 +58,11 @@ const FinanceReports: React.FC = () => {
   const [transactionRows, setTransactionRows] = useState<Row[]>([]);
   const [refundRows, setRefundRows] = useState<Row[]>([]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [chartAccounts, setChartAccounts] = useState<Row[]>([]);
+  const [journalEntries, setJournalEntries] = useState<Row[]>([]);
+  const [accountingError, setAccountingError] = useState('');
+  const [accountSaving, setAccountSaving] = useState(false);
+  const [accountDraft, setAccountDraft] = useState({ code: '', name: '', account_type: 'asset', currency: 'KES', description: '' });
 
   const endDate = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const startDate = useMemo(() => {
@@ -85,6 +90,17 @@ const FinanceReports: React.FC = () => {
       setTransactionRows(transactionsRes.data || []);
       setRefundRows(refundsRes.data || []);
       setLastUpdated(new Date());
+      const [chartResult, journalResult] = await Promise.allSettled([
+        getFinanceAccounts(),
+        getFinanceJournals({ page: 1, limit: 8 }),
+      ]);
+      if (chartResult.status === 'fulfilled') {
+        setChartAccounts(chartResult.value.data || []);
+        setAccountingError('');
+      } else {
+        setAccountingError('Accounting foundation is not reachable yet. Apply the backend finance-journal migration and deploy its API before using this section.');
+      }
+      if (journalResult.status === 'fulfilled') setJournalEntries(journalResult.value.data || []);
     } catch (error: any) {
       toast.error(error?.message || 'Unable to load finance report data');
     } finally {
@@ -147,6 +163,27 @@ const FinanceReports: React.FC = () => {
       toast.error(error?.message || 'Report export failed');
     } finally {
       setExporting(null);
+    }
+  };
+
+  const handleCreateAccount = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalBalance = ['asset', 'expense'].includes(accountDraft.account_type) ? 'debit' : 'credit';
+    setAccountSaving(true);
+    try {
+      await createFinanceAccount({
+        ...accountDraft,
+        account_type: accountDraft.account_type as 'asset' | 'liability' | 'equity' | 'revenue' | 'expense',
+        normal_balance: normalBalance,
+      });
+      const refreshed = await getFinanceAccounts();
+      setChartAccounts(refreshed.data || []);
+      setAccountDraft({ code: '', name: '', account_type: 'asset', currency: 'KES', description: '' });
+      toast.success('Account added to the chart of accounts');
+    } catch (error: any) {
+      toast.error(error?.message || 'Unable to create account');
+    } finally {
+      setAccountSaving(false);
     }
   };
 
@@ -275,6 +312,46 @@ const FinanceReports: React.FC = () => {
                 <p className="mt-1 leading-6 text-blue-900">Revenue after refunds is completed customer collections less completed refunds. Vendor and rider payouts settle liabilities and are shown separately; they are not automatically operating expenses. Cash movement after payouts is not profit or a bank balance. Operating expenses, inventory costs and opening balances are not fully represented in this export.</p>
               </div>
             </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+              <div className="flex items-start gap-3">
+                <span className="rounded-xl bg-slate-100 p-2.5 text-slate-700"><BookOpen className="h-5 w-5" /></span>
+                <div>
+                  <h3 className="font-bold text-slate-900">Accounting foundation</h3>
+                  <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Chart of accounts and immutable double-entry journal register. This is a new accounting layer; it does not alter customer wallets, vendor/rider earnings or payout balances.</p>
+                </div>
+              </div>
+              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Posting integration gated</span>
+            </div>
+            {accountingError ? (
+              <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">{accountingError}</p>
+            ) : (
+              <div className="mt-4 grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
+                <form onSubmit={handleCreateAccount} className="space-y-3 rounded-xl bg-slate-50 p-4">
+                  <h4 className="text-sm font-semibold text-slate-800">Add account</h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs font-medium text-slate-600">Code<input required maxLength={24} value={accountDraft.code} onChange={(e) => setAccountDraft((old) => ({ ...old, code: e.target.value.toUpperCase() }))} placeholder="1000" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900" /></label>
+                    <label className="text-xs font-medium text-slate-600">Currency<input required maxLength={3} value={accountDraft.currency} onChange={(e) => setAccountDraft((old) => ({ ...old, currency: e.target.value.toUpperCase() }))} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900" /></label>
+                  </div>
+                  <label className="block text-xs font-medium text-slate-600">Account name<input required maxLength={120} value={accountDraft.name} onChange={(e) => setAccountDraft((old) => ({ ...old, name: e.target.value }))} placeholder="M-PESA clearing" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900" /></label>
+                  <label className="block text-xs font-medium text-slate-600">Account type<select value={accountDraft.account_type} onChange={(e) => setAccountDraft((old) => ({ ...old, account_type: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"><option value="asset">Asset</option><option value="liability">Liability</option><option value="equity">Equity</option><option value="revenue">Revenue</option><option value="expense">Expense</option></select></label>
+                  <p className="text-[11px] text-slate-500">Normal balance is assigned automatically from account type. New accounts are audited.</p>
+                  <button type="submit" disabled={accountSaving} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50"><Plus className="h-3.5 w-3.5" />{accountSaving ? 'Saving…' : 'Add account'}</button>
+                </form>
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex items-center justify-between"><h4 className="text-sm font-semibold text-slate-800">Chart of accounts</h4><span className="text-xs text-slate-500">{chartAccounts.length} accounts</span></div>
+                    {chartAccounts.length ? <div className="mt-2 max-h-52 overflow-auto rounded-xl border border-slate-200"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-slate-50 text-slate-500"><tr><th className="px-3 py-2">Code</th><th className="px-3 py-2">Account</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Currency</th></tr></thead><tbody>{chartAccounts.map((account) => <tr key={account.account_id} className="border-t border-slate-100"><td className="px-3 py-2 font-mono">{account.code}</td><td className="px-3 py-2 font-medium text-slate-800">{account.name}</td><td className="px-3 py-2 capitalize">{account.account_type}</td><td className="px-3 py-2">{account.currency}</td></tr>)}</tbody></table></div> : <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500">No chart accounts configured. Add the approved accounts before enabling journal posting.</p>}
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between"><h4 className="text-sm font-semibold text-slate-800">Recent journal entries</h4><span className="text-xs text-slate-500">{journalEntries.length} shown</span></div>
+                    {journalEntries.length ? <div className="mt-2 space-y-2">{journalEntries.map((entry) => <div key={entry.entry_id} className="rounded-xl border border-slate-200 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-800">{entry.description}</span><span className="text-xs font-bold text-slate-900">{money(entry.total_debit)}</span></div><p className="mt-1 text-[11px] text-slate-500">{entry.entry_date} · {entry.source_type} · {entry.lines?.length || 0} lines · {entry.currency}</p></div>)}</div> : <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500">No journal entries yet. Legacy transaction auto-posting remains disabled until account mappings and opening balances are verified.</p>}
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
 
           <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
