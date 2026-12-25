@@ -169,7 +169,8 @@ const FinanceReports: React.FC = () => {
         head: [['Performance indicator', 'Value']],
         body: [
           ['Total revenue', money(summary?.totalRevenue)],
-          ['Net revenue (as supplied by finance summary)', money(summary?.netRevenue)],
+          ['Revenue after refunds (excludes payout settlements)', money(summary?.netRevenue)],
+          ['Cash movement after completed payouts (not profit)', money(summary?.cashAfterPayouts)],
           ['Refunds', money(summary?.totalRefunds)],
           ['Payouts', money(summary?.totalPayouts)],
           ['Commission', money(summary?.totalCommission)],
@@ -261,10 +262,20 @@ const FinanceReports: React.FC = () => {
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Metric label="Total revenue" value={money(summary?.totalRevenue)} hint="Finance summary · selected period" icon={BarChart3} tone="green" />
-            <Metric label="Net revenue" value={money(summary?.netRevenue)} hint="As calculated by finance summary" icon={Activity} tone="blue" />
+            <Metric label="Revenue after refunds" value={money(summary?.netRevenue)} hint="Collections less refunds; excludes payout settlements and operating costs" icon={Activity} tone="blue" />
             <Metric label="Customer wallet balances" value={money(totalCustomerBalance)} hint={`${customerAccounts.length} customer account records`} icon={Wallet} tone="violet" />
-            <Metric label="Completed payouts" value={money(payoutTotal)} hint={`${completedPayouts.length} completed payout records`} icon={CheckCircle2} tone="amber" />
+            <Metric label="Completed payouts" value={money(payoutTotal)} hint={`${completedPayouts.length} completed payout records; liability settlement, not automatically an expense`} icon={CheckCircle2} tone="amber" />
           </div>
+
+          <section className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 text-sm text-blue-950">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" />
+              <div>
+                <p className="font-semibold">How to read these figures</p>
+                <p className="mt-1 leading-6 text-blue-900">Revenue after refunds is completed customer collections less completed refunds. Vendor and rider payouts settle liabilities and are shown separately; they are not automatically operating expenses. Cash movement after payouts is not profit or a bank balance. Operating expenses, inventory costs and opening balances are not fully represented in this export.</p>
+              </div>
+            </div>
+          </section>
 
           <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
