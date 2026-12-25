@@ -1,6 +1,7 @@
 // src/pages/transactions/Finance.tsx
 import LogoLoader from '../../components/ui/LogoLoader';
 import RiderCashTab from './RiderCashTab';
+import FinanceReports from './FinanceReports';
 import React, { useState, useEffect, useCallback, type JSX } from 'react';
 import {
   Wallet,
@@ -18,6 +19,7 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  FileText,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -44,7 +46,7 @@ import { Bar } from 'react-chartjs-2';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
-type Tab = 'transactions' | 'refunds' | 'payouts' | 'rider_cash' | 'accounts' | 'wallet_transactions';
+type Tab = 'transactions' | 'refunds' | 'payouts' | 'rider_cash' | 'accounts' | 'wallet_transactions' | 'reports';
 
 const PAGE_SIZE = 20;
 
@@ -419,6 +421,7 @@ const Finance: React.FC = () => {
     { key: 'rider_cash', label: 'Rider cash', icon: <Wallet className="w-4 h-4" /> },
     { key: 'accounts', label: 'Accounts & balances', icon: <Wallet className="w-4 h-4" /> },
     { key: 'wallet_transactions', label: 'Wallet history', icon: <Receipt className="w-4 h-4" /> },
+    { key: 'reports', label: 'Finance reports', icon: <FileText className="w-4 h-4" /> },
   ];
 
   const statusBreakdownChart = summary
@@ -470,13 +473,15 @@ const Finance: React.FC = () => {
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
-          <button
-            onClick={handleExport}
-            className="flex items-center px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 transition shadow-md"
-          >
-            <Download className="w-4 h-4 mr-2" />
-            Export {tab}
-          </button>
+          {tab !== 'reports' && (
+            <button
+              onClick={handleExport}
+              className="flex items-center px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 transition shadow-md"
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Export {tab}
+            </button>
+          )}
         </div>
       </div>
 
@@ -553,6 +558,8 @@ const Finance: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {tab === 'reports' && <FinanceReports />}
 
       {tab === 'transactions' && (
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-600">
