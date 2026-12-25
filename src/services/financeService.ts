@@ -325,6 +325,80 @@ export async function exportFinanceData(
   }
 }
 
+
+export interface FinanceAccount {
+  account_id: string;
+  code: string;
+  name: string;
+  account_type: 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
+  normal_balance: 'debit' | 'credit';
+  currency: string;
+  is_active: boolean;
+  description?: string;
+}
+
+export interface FinanceJournalLine {
+  line_id: string;
+  account_id: string;
+  debit: number | string;
+  credit: number | string;
+  currency: string;
+  account?: FinanceAccount;
+}
+
+export interface FinanceJournalEntry {
+  entry_id: string;
+  entry_date: string;
+  description: string;
+  source_type: string;
+  source_id?: string | null;
+  idempotency_key: string;
+  currency: string;
+  total_debit: number | string;
+  total_credit: number | string;
+  status: 'posted';
+  lines: FinanceJournalLine[];
+}
+
+export async function getFinanceAccounts(): Promise<ApiResponse<FinanceAccount[]>> {
+  try {
+    const res = await api.get('/v1/admin/finance/accounts');
+    return res.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to fetch chart of accounts');
+  }
+}
+
+export async function createFinanceAccount(data: {
+  code: string;
+  name: string;
+  account_type: FinanceAccount['account_type'];
+  normal_balance: FinanceAccount['normal_balance'];
+  currency?: string;
+  description?: string;
+}): Promise<ApiResponse<FinanceAccount>> {
+  try {
+    const res = await api.post('/v1/admin/finance/accounts', data);
+    return res.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to create finance account');
+  }
+}
+
+export async function getFinanceJournals(filters?: {
+  page?: number;
+  limit?: number;
+  start_date?: string;
+  end_date?: string;
+}): Promise<ApiResponse<FinanceJournalEntry[]>> {
+  try {
+    const res = await api.get('/v1/admin/finance/journals', { params: filters });
+    return res.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to fetch journal entries');
+  }
+}
+
 // ============================================
 // NOT YET IMPLEMENTED ON THE BACKEND
 // ============================================
