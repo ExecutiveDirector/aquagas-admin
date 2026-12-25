@@ -311,11 +311,14 @@ export async function getMpesaTransactions(
 // ============================================
 
 export async function exportFinanceData(
-  type: 'transactions' | 'refunds' | 'payouts',
+  type: 'transactions' | 'refunds' | 'payouts' | 'accounts' | 'wallet_transactions',
   filters?: { start_date?: string; end_date?: string }
 ): Promise<ApiResponse> {
   try {
-    const res = await api.get('/v1/admin/finance/export', { params: { type, ...filters } });
+    const endpoint = type === 'accounts' ? '/v1/admin/finance/export/accounts'
+      : type === 'wallet_transactions' ? '/v1/admin/finance/export/wallet-transactions'
+      : '/v1/admin/finance/export';
+    const res = await api.get(endpoint, { params: { type, ...filters } });
     return res.data;
   } catch (error: any) {
     throw new Error(error?.response?.data?.error || 'Failed to export finance data');
