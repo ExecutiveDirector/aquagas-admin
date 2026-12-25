@@ -44,7 +44,7 @@ import { Bar } from 'react-chartjs-2';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
-type Tab = 'transactions' | 'refunds' | 'payouts' | 'rider_cash';
+type Tab = 'transactions' | 'refunds' | 'payouts' | 'rider_cash' | 'accounts' | 'wallet_transactions';
 
 const PAGE_SIZE = 20;
 
@@ -390,41 +390,26 @@ const Finance: React.FC = () => {
       const type = tab;
       const res = await exportFinanceData(type, { start_date: startDate, end_date: endDate });
       const rows: any[] = res.data || [];
-      if (rows.length === 0) {
-        toast('Nothing to export for the selected range', { icon: 'ℹ️' });
-        return;
-      }
+      if (rows.length === 0) { toast('Nothing to export for the selected range', { icon: 'ℹ️' }); return; }
       if (type === 'transactions') {
-        downloadCsv(
-          `transactions_${startDate}_${endDate}.csv`,
-          ['Transaction Ref', 'Type', 'Amount', 'Status', 'Gateway', 'Customer', 'Initiated At'],
-          rows.map((t) => [
-            t.transaction_ref,
-            t.transaction_type,
-            t.amount,
-            t.status,
-            t.payment_gateway,
-            t.user ? `${t.user.first_name} ${t.user.last_name}` : '',
-            formatDate(t.initiated_at),
-          ])
-        );
+        downloadCsv('transactions_' + startDate + '_' + endDate + '.csv',
+          ['Transaction Ref','Type','Amount','Currency','Status','Gateway','Gateway Transaction ID','Customer','Customer Phone','Order ID','Initiated At','Completed At','Failure Reason'],
+          rows.map((t) => [t.transaction_ref,t.transaction_type,t.amount,t.currency,t.status,t.payment_gateway,t.gateway_transaction_id || '',t.user ? t.user.first_name + ' ' + t.user.last_name : '',t.user?.phone_number || '',t.order_id || '',t.initiated_at,t.completed_at || '',t.failure_reason || '']));
       } else if (type === 'refunds') {
-        downloadCsv(
-          `refunds_${startDate}_${endDate}.csv`,
-          ['Refund ID', 'Transaction Ref', 'Amount', 'Reason', 'Status', 'Requested At'],
-          rows.map((r) => [r.refund_id, r.transaction?.transaction_ref || '', r.amount, r.reason, r.status, formatDate(r.requested_at)])
-        );
+        downloadCsv('refunds_' + startDate + '_' + endDate + '.csv', ['Refund ID','Transaction Ref','Amount','Reason','Status','Requested At'],
+          rows.map((r) => [r.refund_id,r.transaction?.transaction_ref || '',r.amount,r.reason,r.status,formatDate(r.requested_at)]));
+      } else if (type === 'payouts') {
+        downloadCsv('payouts_' + startDate + '_' + endDate + '.csv', ['Payout Ref','Entity Type','Entity ID','Amount','Currency','Method','Status','Gateway Reference','Created At','Processed At'],
+          rows.map((p) => [p.payout_ref,p.entity_type,p.entity_id,p.amount,'KES',p.method,p.status,p.gateway_reference || '',p.created_at,p.processed_at || '']));
+      } else if (type === 'accounts') {
+        downloadCsv('finance_accounts_' + new Date().toISOString().slice(0,10) + '.csv', ['Account Type','Account ID','Account Name','Phone','Email','Account Status','Balance (KES)','Pending Balance (KES)','Total Earned (KES)','Total Spent / Paid & Committed (KES)','Balance Basis','Currency'],
+          rows.map((a) => [a.account_type,a.account_id,a.account_name,a.phone_number || '',a.email || '',a.account_status,a.wallet_balance,a.pending_balance,a.total_earned,a.total_spent,a.balance_basis,a.currency]));
       } else {
-        downloadCsv(
-          `payouts_${startDate}_${endDate}.csv`,
-          ['Payout Ref', 'Entity Type', 'Amount', 'Method', 'Status', 'Created At'],
-          rows.map((p) => [p.payout_ref, p.entity_type, p.amount, p.method, p.status, formatDate(p.created_at)])
-        );
+        downloadCsv('customer_wallet_transactions_' + startDate + '_' + endDate + '.csv', ['Wallet Transaction ID','Wallet ID','Customer ID','Customer Name','Phone','Type','Amount (KES)','Previous Balance (KES)','New Balance (KES)','Reference Type','Reference ID','Description','Metadata','Created At','Currency'],
+          rows.map((w) => [w.wallet_transaction_id,w.wallet_id,w.user_id,w.customer_name,w.phone_number || '',w.transaction_type,w.amount,w.previous_balance,w.new_balance,w.reference_type,w.reference_id || '',w.description || '',w.metadata || '',w.created_at,w.currency]));
       }
       toast.success('Export downloaded');
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to export data');
-    }
+    } catch (err: any) { toast.error(err.message || 'Failed to export data'); }
   };
 
   const tabs: { key: Tab; label: string; icon: JSX.Element }[] = [
@@ -432,6 +417,8 @@ const Finance: React.FC = () => {
     { key: 'refunds', label: 'Refunds', icon: <RotateCcw className="w-4 h-4" /> },
     { key: 'payouts', label: 'Payouts', icon: <Wallet className="w-4 h-4" /> },
     { key: 'rider_cash', label: 'Rider cash', icon: <Wallet className="w-4 h-4" /> },
+    { key: 'accounts', label: 'Accounts & balances', icon: <Wallet className="w-4 h-4" /> },
+    { key: 'wallet_transactions', label: 'Wallet history', icon: <Receipt className="w-4 h-4" /> },
   ];
 
   const statusBreakdownChart = summary
@@ -781,6 +768,15 @@ const Finance: React.FC = () => {
       )}
 
       {tab === 'rider_cash' && <RiderCashTab />}
+
+{(tab === 'accounts' || tab === 'wallet_transactions') && (
+  <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-600 p-6">
+    <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">{tab === 'accounts' ? 'All customer, vendor and rider accounts' : 'Customer wallet transaction history'}</h3>
+    <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">{tab === 'accounts' ? 'Download the account register, including each customer’s live wallet balance and vendor/rider earnings diagnostics.' : 'Download wallet credits, debits, refunds, holds and releases with previous and resulting balances, references and timestamps.'}</p>
+    {tab === 'accounts' && <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 p-3 text-sm text-amber-900 dark:text-amber-200 mb-4">Customer balances are read from live user_wallets records. Vendor and rider balances are diagnostic ledger totals less completed/committed payouts; they are not approved withdrawal balances. Missing customer wallet records are reported, not created.</div>}
+    <button onClick={handleExport} className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"><Download className="w-4 h-4 mr-2" />Download {tab === 'accounts' ? 'all accounts & balances' : 'wallet transactions'} CSV</button>
+  </div>
+)}
 
       {tab === 'payouts' && (
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-600">
