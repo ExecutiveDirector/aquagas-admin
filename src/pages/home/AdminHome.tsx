@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getDashboardStats } from "../../services/api";
 import { listOrders } from "../../services/orderService";
 import { Users, Store, Truck, DollarSign } from "lucide-react";
+import PesapalCard from "./PesapalCard";
 
 import {
   DashboardHeader,
@@ -207,6 +208,8 @@ export default function AdminHome() {
         <QuickStats stats={stats} tabCounts={tabCounts} completionRate={completionRate} statsLoading={statsLoading} />
 
         {/* Charts */}
+        <PesapalCard />
+
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <RevenueChart
             data={revenueData}
