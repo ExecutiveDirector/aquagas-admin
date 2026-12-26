@@ -79,7 +79,7 @@ export async function getPesapalReconciliation(filters?: {
   search?: string;
   start_date?: string;
   end_date?: string;
-}): Promise<ApiResponse> {
+}): Promise<any> {
   try {
     const res = await api.get('/v1/admin/finance/pesapal-reconciliation', { params: filters });
     return res.data;
@@ -99,7 +99,7 @@ export interface Refund {
   user_id?: string;
   amount: number;
   reason: string;
-  status: 'pending' | 'approved' | 'rejected' | 'processing' | 'completed' | 'failed';
+  status: 'pending' | 'approved' | 'rejected' | 'processing' | 'completed' | 'failed' | 'voided';
   destination?: 'wallet' | 'mpesa';
   phone_number?: string;
   gateway_reference?: string;
@@ -271,6 +271,18 @@ export async function completePayout(payoutId: string, gateway_reference: string
     return res.data;
   } catch (error: any) {
     throw new Error(error?.response?.data?.error || 'Failed to mark payout paid');
+  }
+}
+
+export async function voidPayout(payoutId: string, reason: string): Promise<ApiResponse> {
+  try {
+    const res = await api.post(`/v1/admin/finance/payouts/${payoutId}/void`, {
+      reason,
+      confirm_no_external_payment: true,
+    });
+    return res.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to void payout');
   }
 }
 
