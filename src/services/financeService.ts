@@ -445,3 +445,78 @@ export default {
   getWalletBalance,
   getWalletTransactions,
 };
+
+// ============================================
+// EARNINGS LEDGER
+// ============================================
+
+async function ledgerRequest<T>(run: () => Promise<{ data: { data: T } }>, fallback: string): Promise<T> {
+  try {
+    return (await run()).data.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || fallback);
+  }
+}
+
+export interface LedgerReconciliationSide {
+  legacy_earned: number;
+  ledger_net: number;
+  diagnostic_difference: number;
+  qualifying_orders_missing_ledger?: number;
+  qualifying_parcels_missing_ledger?: number;
+  quest_bonuses_missing_ledger?: number;
+  legacy_unreconciled?: Record<string, number>;
+}
+
+export interface LedgerBalance {
+  entity_type: 'vendor' | 'rider';
+  entity_id: number;
+  earned: number;
+  reversed: number;
+  adjusted: number;
+  net: number;
+  paid: number;
+  committed: number;
+  outstanding: number;
+}
+
+export interface BackfillResult {
+  applied: boolean;
+  parcels: number;
+  orders: number;
+  failed: { kind: string; id: number; error: string }[];
+  vendor_orders_without_saved_rate: number;
+  more_to_do: boolean;
+}
+
+export const getLedgerReconciliation = () =>
+  ledgerRequest<{ vendors: LedgerReconciliationSide; riders: LedgerReconciliationSide }>(
+    () => api.get('/v1/admin/finance/earnings-ledger/reconciliation'), 'Failed to load reconciliation');
+
+export const getLedgerBalances = () =>
+  ledgerRequest<{ balances: LedgerBalance[] }>(
+    () => api.get('/v1/admin/finance/earnings-ledger/balances'), 'Failed to load balances');
+
+export const backfillLedger = (apply: boolean) =>
+  ledgerRequest<BackfillResult>(
+    () => api.post('/v1/admin/finance/earnings-ledger/backfill', { apply }, { timeout: 120000 }), 'Backfill failed');
+
+export async function createLedgerAdjustment(body: {
+  entity_type: 'vendor' | 'rider'; entity_id: string; amount: number;
+  reason: string; reference: string; kind: 'adjustment' | 'opening_balance';
+}): Promise<{ created: boolean }> {
+  try {
+    return (await api.post('/v1/admin/finance/earnings-ledger/adjustments', body)).data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to record the adjustment');
+  }
+}
+
+export async function downloadFinanceExceptions(): Promise<Blob> {
+  try {
+    const res = await api.get('/v1/admin/finance/exceptions', { params: { format: 'csv' }, responseType: 'blob' });
+    return res.data;
+  } catch {
+    throw new Error('Failed to download the exceptions list');
+  }
+}
