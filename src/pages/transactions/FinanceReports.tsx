@@ -348,8 +348,8 @@ const FinanceReports: React.FC = () => {
               </div>
               <button
                 onClick={() => downloadCsv('aquagas-pesapal-order-payments.csv',
-                  ['Transaction ID','Type','Transaction Ref','Gateway Tracking ID','Order ID','Order Number','Order Status','Customer ID','Customer','Amount (KES)','Gateway Fee (KES)','Recorded Status','Initiated At','Completed At'],
-                  filteredPesapalRows.map((r) => [r.transaction_id,r.transaction_type,r.transaction_ref,r.gateway_transaction_id,r.order_id,r.order?.order_number,r.order?.order_status,r.user_id,[r.user?.first_name,r.user?.last_name].filter(Boolean).join(' '),r.amount,r.gateway_fee,r.status,r.initiated_at,r.completed_at]))}
+                  ['Transaction ID','Type','Tracking ID','Confirmation Code','Pesapal Ref','Order ID','Order Number','Order Status','Customer ID','Customer','Amount (KES)','Gateway Fee (KES)','Recorded Status','Initiated At','Completed At'],
+                  filteredPesapalRows.map((r) => [r.transaction_id,r.transaction_type,r.transaction_ref,r.gateway_transaction_id,merchantRef(r),r.order_id,r.order?.order_number,r.order?.order_status,r.user_id,[r.user?.first_name,r.user?.last_name].filter(Boolean).join(' '),r.amount,r.gateway_fee,r.status,r.initiated_at,r.completed_at]))}
                 disabled={!pesapalRows.length}
                 className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               ><ArrowDownToLine className="h-3.5 w-3.5" /> Export Pesapal CSV</button>
@@ -361,16 +361,18 @@ const FinanceReports: React.FC = () => {
               <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Net after recorded fees</p><p className="mt-2 text-xl font-bold text-slate-900">{money(pesapalSummary?.recorded_net_after_gateway_fees)}</p></div>
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <input value={pesapalSearch} onChange={(e) => setPesapalSearch(e.target.value)} placeholder="Search Pesapal reference, order number or tracking ID" className="w-full max-w-md rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <input value={pesapalSearch} onChange={(e) => setPesapalSearch(e.target.value)} placeholder="Search confirmation code, Pesapal Ref, order or tracking ID" className="w-full max-w-md rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <button onClick={fetchCodes} disabled={fetchingReferences} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{fetchingReferences ? 'Asking Pesapal…' : 'Fetch missing Pesapal codes'}</button>
               <span className="text-xs text-slate-500">As of {pesapalSummary?.as_of ? new Date(pesapalSummary.as_of).toLocaleString('en-KE') : '—'} · first 100 records</span>
             </div>
+            {referenceNote && <p className="mt-2 text-xs text-slate-600">{referenceNote}</p>}
             <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full min-w-[900px] text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-3">Type</th><th className="px-3 py-3">Order</th><th className="px-3 py-3">Pesapal reference</th><th className="px-3 py-3">Customer</th><th className="px-3 py-3 text-right">Amount</th><th className="px-3 py-3 text-right">Fee</th><th className="px-3 py-3">Recorded status</th><th className="px-3 py-3">Date</th></tr></thead>
                 <tbody>
                   {filteredPesapalRows.map((row) => <tr key={row.transaction_id} className="border-t border-slate-100">
                     <td className="px-3 py-3 capitalize text-slate-700">{row.transaction_type}</td><td className="px-3 py-3"><div className="font-semibold text-slate-800">{row.order?.order_number || (row.order_id ? `Order #${row.order_id}` : 'No linked order')}</div><div className="text-[11px] text-slate-500">{row.order?.order_status || '—'}</div></td>
-                    <td className="px-3 py-3"><div className="font-mono text-slate-800">{row.transaction_ref}</div><div className="max-w-[220px] truncate text-[11px] text-slate-500">{row.gateway_transaction_id || 'No gateway tracking ID saved'}</div></td>
+                    <td className="px-3 py-3"><div className="font-mono font-semibold text-slate-800">{row.gateway_transaction_id || 'Code not saved'}</div><div className="text-[11px] text-slate-600">Ref: {merchantRef(row) || '—'}</div><div className="max-w-[220px] truncate text-[11px] text-slate-500" title={row.transaction_ref}>Tracking: {row.transaction_ref}</div></td>
                     <td className="px-3 py-3 text-slate-700">{[row.user?.first_name,row.user?.last_name].filter(Boolean).join(' ') || `Customer #${row.user_id || '—'}`}</td>
                     <td className="px-3 py-3 text-right font-semibold text-slate-900">{money(row.amount)}</td>
                     <td className="px-3 py-3 text-right text-slate-700">{money(row.gateway_fee)}</td>
