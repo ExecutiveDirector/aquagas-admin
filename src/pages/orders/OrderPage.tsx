@@ -1,6 +1,7 @@
 // src/pages/orders/OrdersPage.tsx
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Search, RefreshCw, AlertCircle, ChevronDown, ChevronUp, X, CheckCircle } from "lucide-react";
+import { getOrderPaymentCodes } from "../../services/financeService";
 import NeedsAttention from "./NeedsAttention";
 import DispatchQueue from "./DispatchQueue";
 import { listOrders, updateOrderStatus, assignRiderToOrder, refundOrder, listRiders, disputeOrder, resolveDispute } from "../../services/adminService";
@@ -131,6 +132,14 @@ function OrderDetailPanel({
   const [actionError, setActionError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const riderDropdownRef = useRef<HTMLDivElement>(null);
+  const [paymentCodes, setPaymentCodes] = useState<string[]>([]);
+
+  useEffect(() => {
+    let current = true;
+    setPaymentCodes([]);
+    getOrderPaymentCodes(order.order_id).then((codes) => { if (current) setPaymentCodes(codes); }).catch(() => {});
+    return () => { current = false; };
+  }, [order.order_id]);
 
   // Fetch active riders on mount
   useEffect(() => {
@@ -313,6 +322,7 @@ function OrderDetailPanel({
             <Row label="Rider"     value={order.rider?.full_name} />
             <Row label="Delivery"  value={order.delivery_type?.replace("_", " ")} />
             <Row label="Total"     value={`KES ${Number(order.total_amount || 0).toLocaleString()}`} />
+            {paymentCodes.length > 0 && <Row label="Pesapal code" value={paymentCodes.join(", ")} />}
             <Row label="Created"   value={new Date(order.created_at).toLocaleString()} />
           </section>
 

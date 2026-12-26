@@ -644,6 +644,10 @@ export async function confirmPesapalPayment(recordId: number): Promise<{ order_i
   }
 }
 
+export async function getOrderPaymentCodes(orderId: string): Promise<string[]> {
+  return (await api.get(`/v1/admin/orders/${orderId}/payment-codes`)).data.data;
+}
+
 export interface PesapalCollected {
   payments: number; amount: number; topups: number; net: number;
   estimated: { payments: number; amount: number; fees: number };
