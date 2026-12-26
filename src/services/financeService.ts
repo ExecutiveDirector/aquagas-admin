@@ -618,3 +618,12 @@ export async function getWalletActivity(params: { page: number; limit: number; c
     throw new Error(error?.response?.data?.error || 'Failed to load transaction history');
   }
 }
+
+export async function fetchPesapalReferences(before?: number):
+  Promise<{ checked: number; updated: number; without_code: number; failed: number; next_before: number | null }> {
+  try {
+    return (await api.post('/v1/admin/finance/pesapal-reconciliation/fetch-references', { before }, { timeout: 120000 })).data.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to fetch Pesapal codes');
+  }
+}
