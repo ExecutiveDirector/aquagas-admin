@@ -22,7 +22,7 @@ export interface Transaction {
   transaction_ref: string;
   order_id?: string;
   user_id?: string;
-  transaction_type: 'payment' | 'refund' | 'payout' | 'fee' | 'commission';
+  transaction_type: 'payment' | 'refund' | 'payout' | 'fee' | 'commission' | 'topup';
   amount: number;
   currency: string;
   status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled' | 'refunded';
@@ -224,6 +224,9 @@ export interface Payout {
   approved_by?: string;
   approved_at?: string;
   processed_at?: string;
+  voided_by?: string;
+  voided_at?: string;
+  void_reason?: string;
   created_at: string;
 }
 
