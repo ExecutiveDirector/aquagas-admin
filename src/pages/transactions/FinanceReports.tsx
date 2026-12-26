@@ -3,7 +3,7 @@ import { Activity, AlertTriangle, ArrowDownToLine, BarChart3, BookOpen, CheckCir
 import toast from 'react-hot-toast';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { createFinanceAccount, exportFinanceData, getFinanceAccounts, getFinanceJournals, getFinancialSummary, getPesapalReconciliation, getLoyaltyTransactions } from '../../services/financeService';
+import { createFinanceAccount, exportFinanceData, getFinanceAccounts, getFinanceJournals, getFinancialSummary, getPesapalReconciliation, getLoyaltyTransactions, fetchPesapalReferences } from '../../services/financeService';
 
 type ExportType = 'transactions' | 'refunds' | 'payouts' | 'accounts' | 'wallet_transactions';
 type Row = Record<string, any>;
@@ -47,6 +47,11 @@ const Metric = ({ label, value, hint, icon: Icon, tone = 'blue' }: { label: stri
   );
 };
 
+const merchantRef = (row: any): string => {
+  if (row.order_id) return String(row.order_id);
+  try { return JSON.parse(row.metadata || '{}').merchant_reference || ''; } catch { return ''; }
+};
+
 const FinanceReports: React.FC = () => {
   const [period, setPeriod] = useState(30);
   const [loading, setLoading] = useState(true);
@@ -60,6 +65,9 @@ const FinanceReports: React.FC = () => {
   const [pesapalRows, setPesapalRows] = useState<Row[]>([]);
   const [pesapalSummary, setPesapalSummary] = useState<Row | null>(null);
   const [pesapalSearch, setPesapalSearch] = useState('');
+  const [referenceBefore, setReferenceBefore] = useState<number | undefined>();
+  const [referenceNote, setReferenceNote] = useState('');
+  const [fetchingReferences, setFetchingReferences] = useState(false);
   const [loyaltyRows, setLoyaltyRows] = useState<Row[]>([]);
   const [loyaltySummary, setLoyaltySummary] = useState<Row | null>(null);
   const [loyaltySearch, setLoyaltySearch] = useState('');
@@ -134,7 +142,20 @@ const FinanceReports: React.FC = () => {
   const walletCredits = walletRows.filter((row) => ['credit', 'topup', 'cashback', 'refund'].includes(String(row.transaction_type || row.type).toLowerCase())).reduce((sum, row) => sum + number(row.amount), 0);
   const walletDebits = walletRows.filter((row) => ['debit', 'payment', 'purchase', 'withdrawal'].includes(String(row.transaction_type || row.type).toLowerCase())).reduce((sum, row) => sum + number(row.amount), 0);
   const totalCustomerBalance = customerAccounts.reduce((sum, row) => sum + number(row.wallet_balance), 0);
-  const filteredPesapalRows = pesapalRows.filter((row) => [row.transaction_ref, row.gateway_transaction_id, row.order?.order_number, row.order_id].some((value) => String(value ?? '').toLowerCase().includes(pesapalSearch.toLowerCase())));
+  const fetchCodes = async () => {
+    setFetchingReferences(true);
+    try {
+      const r = await fetchPesapalReferences(referenceBefore);
+      setReferenceBefore(r.next_before ?? undefined);
+      setReferenceNote(`Checked ${r.checked}: ${r.updated} codes saved, ${r.without_code} with no code, ${r.failed} could not be checked.${r.next_before ? ' Press again for older records.' : ''}`);
+      if (r.updated) await loadReportData();
+    } catch (err: any) {
+      setReferenceNote(err.message);
+    } finally {
+      setFetchingReferences(false);
+    }
+  };
+  const filteredPesapalRows = pesapalRows.filter((row) => [row.transaction_ref, row.gateway_transaction_id, row.order?.order_number, row.order_id, merchantRef(row)].some((value) => String(value ?? '').toLowerCase().includes(pesapalSearch.toLowerCase())));
   const filteredLoyaltyRows = loyaltyRows.filter((row) => [row.description, row.user_id, row.reference_id, row.reference_type, row.user?.first_name, row.user?.last_name].some((value) => String(value ?? '').toLowerCase().includes(loyaltySearch.toLowerCase())));
 
   const chainReview = useMemo(() => {
