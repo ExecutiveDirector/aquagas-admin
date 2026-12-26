@@ -2,6 +2,7 @@
 import LogoLoader from '../../components/ui/LogoLoader';
 import RiderCashTab from './RiderCashTab';
 import FinanceReports from './FinanceReports';
+import EarningsLedger from './EarningsLedger';
 import React, { useState, useEffect, useCallback, type JSX } from 'react';
 import {
   Wallet,
@@ -46,7 +47,7 @@ import { Bar } from 'react-chartjs-2';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
-type Tab = 'transactions' | 'refunds' | 'payouts' | 'rider_cash' | 'accounts' | 'wallet_transactions' | 'reports';
+type Tab = 'transactions' | 'refunds' | 'payouts' | 'rider_cash' | 'accounts' | 'wallet_transactions' | 'reports' | 'ledger';
 
 const PAGE_SIZE = 20;
 
@@ -389,6 +390,7 @@ const Finance: React.FC = () => {
 
   const handleExport = async () => {
     try {
+      if (tab === 'ledger') return;
       const type = tab;
       const res = await exportFinanceData(type, { start_date: startDate, end_date: endDate });
       const rows: any[] = res.data || [];
@@ -422,6 +424,7 @@ const Finance: React.FC = () => {
     { key: 'accounts', label: 'Accounts & balances', icon: <Wallet className="w-4 h-4" /> },
     { key: 'wallet_transactions', label: 'Wallet history', icon: <Receipt className="w-4 h-4" /> },
     { key: 'reports', label: 'Finance reports', icon: <FileText className="w-4 h-4" /> },
+    { key: 'ledger', label: 'Earnings ledger', icon: <Wallet className="w-4 h-4" /> },
   ];
 
   const statusBreakdownChart = summary
@@ -473,7 +476,7 @@ const Finance: React.FC = () => {
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
-          {tab !== 'reports' && (
+          {tab !== 'reports' && tab !== 'ledger' && (
             <button
               onClick={handleExport}
               className="flex items-center px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 transition shadow-md"
@@ -560,6 +563,7 @@ const Finance: React.FC = () => {
       </div>
 
       {tab === 'reports' && <FinanceReports />}
+      {tab === 'ledger' && <EarningsLedger />}
 
       {tab === 'transactions' && (
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-600">
