@@ -88,6 +88,23 @@ export async function getPesapalReconciliation(filters?: {
   }
 }
 
+
+export async function getLoyaltyTransactions(filters?: {
+  page?: number;
+  limit?: number;
+  type?: string;
+  search?: string;
+  start_date?: string;
+  end_date?: string;
+}): Promise<any> {
+  try {
+    const res = await api.get('/v1/admin/finance/loyalty-transactions', { params: filters });
+    return res.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to fetch loyalty points history');
+  }
+}
+
 // ============================================
 // REFUNDS
 // ============================================
