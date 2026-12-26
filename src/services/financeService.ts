@@ -99,7 +99,7 @@ export interface Refund {
   user_id?: string;
   amount: number;
   reason: string;
-  status: 'pending' | 'approved' | 'rejected' | 'processing' | 'completed' | 'failed' | 'voided';
+  status: 'pending' | 'approved' | 'rejected' | 'processing' | 'completed' | 'failed';
   destination?: 'wallet' | 'mpesa';
   phone_number?: string;
   gateway_reference?: string;
@@ -198,7 +198,7 @@ export interface Payout {
   entity_name?: string;
   amount: number;
   method: 'bank_transfer' | 'mpesa';
-  status: 'pending' | 'approved' | 'rejected' | 'processing' | 'completed' | 'failed';
+  status: 'pending' | 'approved' | 'rejected' | 'processing' | 'completed' | 'failed' | 'voided';
   description?: string;
   rejection_reason?: string;
   phone_number?: string;
