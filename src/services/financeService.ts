@@ -636,6 +636,14 @@ export async function getProviderStatement(): Promise<{ data: any[]; totals: Rec
   }
 }
 
+export async function confirmPesapalPayment(recordId: number): Promise<{ order_id: number; order_payment_status: string }> {
+  try {
+    return (await api.post(`/v1/admin/finance/provider-statement/${recordId}/confirm`, {}, { timeout: 60000 })).data.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to confirm the payment');
+  }
+}
+
 export interface PesapalCollected {
   payments: number; amount: number; topups: number; net: number;
   estimated: { payments: number; amount: number; fees: number };
