@@ -36,6 +36,7 @@ import {
   rejectPayout,
   completePayout,
   retryPayout,
+  voidPayout,
   getFinancialSummary,
   exportFinanceData,
   type Transaction,
@@ -79,6 +80,7 @@ function downloadCsv(filename: string, headers: string[], rows: (string | number
 const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
   const map: Record<string, { icon: JSX.Element; cls: string }> = {
     completed: { icon: <CheckCircle className="w-3.5 h-3.5" />, cls: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' },
+    voided: { icon: <XCircle className="w-3.5 h-3.5" />, cls: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300' },
     approved: { icon: <CheckCircle className="w-3.5 h-3.5" />, cls: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' },
     processing: { icon: <RefreshCw className="w-3.5 h-3.5" />, cls: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300' },
     pending: { icon: <Clock className="w-3.5 h-3.5" />, cls: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300' },
@@ -354,6 +356,26 @@ const Finance: React.FC = () => {
       await loadPayouts();
     } catch (err: any) {
       toast.error(err.message || 'Failed to reject payout');
+    } finally {
+      setPayoutActionId(null);
+    }
+  };
+
+
+  const handleVoidPayout = async (payout: Payout) => {
+    if (payout.status !== 'completed') return;
+    const confirmed = window.confirm('Confirm that no money was actually sent for this completed payout. This only voids the accounting record; it does not reverse a transfer.');
+    if (!confirmed) return;
+    const reason = window.prompt('Reason for voiding this payout (for example: test payout; no external payment made):');
+    if (!reason?.trim()) return;
+    setPayoutActionId(payout.payout_id);
+    try {
+      await voidPayout(payout.payout_id, reason.trim());
+      toast.success('Payout voided; original record retained for audit');
+      await loadPayouts();
+      await loadSummary();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to void payout');
     } finally {
       setPayoutActionId(null);
     }
@@ -819,6 +841,7 @@ const Finance: React.FC = () => {
                 <option value="approved">Approved</option>
                 <option value="processing">Processing</option>
                 <option value="completed">Completed</option>
+                <option value="voided">Voided</option>
                 <option value="rejected">Rejected</option>
                 <option value="failed">Failed</option>
               </select>
@@ -893,6 +916,15 @@ const Finance: React.FC = () => {
                                 Reject
                               </button>
                             </>
+                          )}
+                          {p.status === 'completed' && (
+                            <button
+                              disabled={payoutActionId === p.payout_id}
+                              onClick={() => handleVoidPayout(p)}
+                              className="px-3 py-1.5 text-xs font-medium rounded-md border border-amber-300 text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+                            >
+                              Void test record
+                            </button>
                           )}
                           {(p.status === 'approved' || p.status === 'failed') && (
                             <button

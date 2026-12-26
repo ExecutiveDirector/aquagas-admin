@@ -3,7 +3,7 @@ import { Activity, AlertTriangle, ArrowDownToLine, BarChart3, BookOpen, CheckCir
 import toast from 'react-hot-toast';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { createFinanceAccount, exportFinanceData, getFinanceAccounts, getFinanceJournals, getFinancialSummary } from '../../services/financeService';
+import { createFinanceAccount, exportFinanceData, getFinanceAccounts, getFinanceJournals, getFinancialSummary, getPesapalReconciliation, getLoyaltyTransactions } from '../../services/financeService';
 
 type ExportType = 'transactions' | 'refunds' | 'payouts' | 'accounts' | 'wallet_transactions';
 type Row = Record<string, any>;
@@ -57,6 +57,12 @@ const FinanceReports: React.FC = () => {
   const [payoutRows, setPayoutRows] = useState<Row[]>([]);
   const [transactionRows, setTransactionRows] = useState<Row[]>([]);
   const [refundRows, setRefundRows] = useState<Row[]>([]);
+  const [pesapalRows, setPesapalRows] = useState<Row[]>([]);
+  const [pesapalSummary, setPesapalSummary] = useState<Row | null>(null);
+  const [pesapalSearch, setPesapalSearch] = useState('');
+  const [loyaltyRows, setLoyaltyRows] = useState<Row[]>([]);
+  const [loyaltySummary, setLoyaltySummary] = useState<Row | null>(null);
+  const [loyaltySearch, setLoyaltySearch] = useState('');
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [chartAccounts, setChartAccounts] = useState<Row[]>([]);
   const [journalEntries, setJournalEntries] = useState<Row[]>([]);
@@ -75,13 +81,15 @@ const FinanceReports: React.FC = () => {
     setLoading(true);
     try {
       const filters = { start_date: startDate, end_date: endDate };
-      const [summaryRes, accountsRes, walletRes, payoutsRes, transactionsRes, refundsRes] = await Promise.all([
+      const [summaryRes, accountsRes, walletRes, payoutsRes, transactionsRes, refundsRes, pesapalRes, loyaltyRes] = await Promise.all([
         getFinancialSummary(filters),
         exportFinanceData('accounts', filters),
         exportFinanceData('wallet_transactions', filters),
         exportFinanceData('payouts', filters),
         exportFinanceData('transactions', filters),
         exportFinanceData('refunds', filters),
+        getPesapalReconciliation({ ...filters, page: 1, limit: 100 }),
+        getLoyaltyTransactions({ ...filters, page: 1, limit: 100 }),
       ]);
       setSummary(summaryRes.data || {});
       setAccounts(accountsRes.data || []);
@@ -89,6 +97,10 @@ const FinanceReports: React.FC = () => {
       setPayoutRows(payoutsRes.data || []);
       setTransactionRows(transactionsRes.data || []);
       setRefundRows(refundsRes.data || []);
+      setPesapalRows(pesapalRes.data || []);
+      setPesapalSummary(pesapalRes.summary || null);
+      setLoyaltyRows(loyaltyRes.data || []);
+      setLoyaltySummary(loyaltyRes.summary || null);
       setLastUpdated(new Date());
       const [chartResult, journalResult] = await Promise.allSettled([
         getFinanceAccounts(),
@@ -122,6 +134,8 @@ const FinanceReports: React.FC = () => {
   const walletCredits = walletRows.filter((row) => ['credit', 'topup', 'cashback', 'refund'].includes(String(row.transaction_type || row.type).toLowerCase())).reduce((sum, row) => sum + number(row.amount), 0);
   const walletDebits = walletRows.filter((row) => ['debit', 'payment', 'purchase', 'withdrawal'].includes(String(row.transaction_type || row.type).toLowerCase())).reduce((sum, row) => sum + number(row.amount), 0);
   const totalCustomerBalance = customerAccounts.reduce((sum, row) => sum + number(row.wallet_balance), 0);
+  const filteredPesapalRows = pesapalRows.filter((row) => [row.transaction_ref, row.gateway_transaction_id, row.order?.order_number, row.order_id].some((value) => String(value ?? '').toLowerCase().includes(pesapalSearch.toLowerCase())));
+  const filteredLoyaltyRows = loyaltyRows.filter((row) => [row.description, row.user_id, row.reference_id, row.reference_type, row.user?.first_name, row.user?.last_name].some((value) => String(value ?? '').toLowerCase().includes(loyaltySearch.toLowerCase())));
 
   const chainReview = useMemo(() => {
     const groups = new Map<string, Row[]>();
@@ -303,6 +317,94 @@ const FinanceReports: React.FC = () => {
             <Metric label="Customer wallet balances" value={money(totalCustomerBalance)} hint={`${customerAccounts.length} customer account records`} icon={Wallet} tone="violet" />
             <Metric label="Completed payouts" value={money(payoutTotal)} hint={`${completedPayouts.length} completed payout records; liability settlement, not automatically an expense`} icon={CheckCircle2} tone="amber" />
           </div>
+
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <h3 className="font-bold text-slate-900">Pesapal order placements & system wallet receipts</h3>
+                <p className="mt-1 text-xs text-slate-500">Matches recorded Pesapal order payments and wallet top-ups to AquaGas order/wallet records. These are system records, not a live Pesapal merchant balance or settlement statement.</p>
+              </div>
+              <button
+                onClick={() => downloadCsv('aquagas-pesapal-order-payments.csv',
+                  ['Transaction ID','Type','Transaction Ref','Gateway Tracking ID','Order ID','Order Number','Order Status','Customer ID','Customer','Amount (KES)','Gateway Fee (KES)','Recorded Status','Initiated At','Completed At'],
+                  filteredPesapalRows.map((r) => [r.transaction_id,r.transaction_type,r.transaction_ref,r.gateway_transaction_id,r.order_id,r.order?.order_number,r.order?.order_status,r.user_id,[r.user?.first_name,r.user?.last_name].filter(Boolean).join(' '),r.amount,r.gateway_fee,r.status,r.initiated_at,r.completed_at]))}
+                disabled={!pesapalRows.length}
+                className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              ><ArrowDownToLine className="h-3.5 w-3.5" /> Export Pesapal CSV</button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Completed Pesapal transactions</p><p className="mt-2 text-xl font-bold text-slate-900">{number(pesapalSummary?.recorded_completed_transactions)}</p></div>
+              <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Recorded gross collections</p><p className="mt-2 text-xl font-bold text-slate-900">{money(pesapalSummary?.recorded_gross_collected)}</p></div>
+              <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Recorded gateway fees</p><p className="mt-2 text-xl font-bold text-slate-900">{money(pesapalSummary?.recorded_gateway_fees)}</p></div>
+              <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Net after recorded fees</p><p className="mt-2 text-xl font-bold text-slate-900">{money(pesapalSummary?.recorded_net_after_gateway_fees)}</p></div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <input value={pesapalSearch} onChange={(e) => setPesapalSearch(e.target.value)} placeholder="Search Pesapal reference, order number or tracking ID" className="w-full max-w-md rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <span className="text-xs text-slate-500">As of {pesapalSummary?.as_of ? new Date(pesapalSummary.as_of).toLocaleString('en-KE') : '—'} · first 100 records</span>
+            </div>
+            <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full min-w-[900px] text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-3">Type</th><th className="px-3 py-3">Order</th><th className="px-3 py-3">Pesapal reference</th><th className="px-3 py-3">Customer</th><th className="px-3 py-3 text-right">Amount</th><th className="px-3 py-3 text-right">Fee</th><th className="px-3 py-3">Recorded status</th><th className="px-3 py-3">Date</th></tr></thead>
+                <tbody>
+                  {filteredPesapalRows.map((row) => <tr key={row.transaction_id} className="border-t border-slate-100">
+                    <td className="px-3 py-3 capitalize text-slate-700">{row.transaction_type}</td><td className="px-3 py-3"><div className="font-semibold text-slate-800">{row.order?.order_number || (row.order_id ? `Order #${row.order_id}` : 'No linked order')}</div><div className="text-[11px] text-slate-500">{row.order?.order_status || '—'}</div></td>
+                    <td className="px-3 py-3"><div className="font-mono text-slate-800">{row.transaction_ref}</div><div className="max-w-[220px] truncate text-[11px] text-slate-500">{row.gateway_transaction_id || 'No gateway tracking ID saved'}</div></td>
+                    <td className="px-3 py-3 text-slate-700">{[row.user?.first_name,row.user?.last_name].filter(Boolean).join(' ') || `Customer #${row.user_id || '—'}`}</td>
+                    <td className="px-3 py-3 text-right font-semibold text-slate-900">{money(row.amount)}</td>
+                    <td className="px-3 py-3 text-right text-slate-700">{money(row.gateway_fee)}</td>
+                    <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 font-semibold ${row.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{row.status}</span></td>
+                    <td className="px-3 py-3 text-slate-600">{row.initiated_at ? new Date(row.initiated_at).toLocaleString('en-KE') : '—'}</td>
+                  </tr>)}
+                  {!filteredPesapalRows.length && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500">No Pesapal payment records match this period or search.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-[11px] leading-5 text-amber-800">Important: “Completed” here is the status saved in AquaGas. Confirm actual settlement against Pesapal merchant statements; this report does not query Pesapal live or claim these funds remain in a Pesapal wallet.</p>
+          </section>
+
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <h3 className="font-bold text-slate-900">Genuine loyalty points activity</h3>
+                <p className="mt-1 text-xs text-slate-500">Separate points ledger: earned, redeemed/converted, bonuses, adjustments and current outstanding points. Point balances are not KES until converted under the loyalty rules.</p>
+              </div>
+              <button
+                onClick={() => downloadCsv('aquagas-loyalty-points-register.csv',
+                  ['Point Transaction ID','Customer ID','Customer','Type','Points','Previous Points','New Points','Reference Type','Reference ID','Description','Created At'],
+                  filteredLoyaltyRows.map((r) => [r.point_transaction_id,r.user_id,[r.user?.first_name,r.user?.last_name].filter(Boolean).join(' '),r.transaction_type,r.points,r.previous_balance,r.new_balance,r.reference_type,r.reference_id,r.description,r.created_at]))}
+                disabled={!loyaltyRows.length}
+                className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              ><ArrowDownToLine className="h-3.5 w-3.5" /> Export points CSV</button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Points earned / bonus in period</p><p className="mt-2 text-xl font-bold text-slate-900">{number(loyaltySummary?.earned_points_in_period).toLocaleString()}</p></div>
+              <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Points redeemed / converted in period</p><p className="mt-2 text-xl font-bold text-slate-900">{number(loyaltySummary?.redeemed_points_in_period).toLocaleString()}</p></div>
+              <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Outstanding points · all customers</p><p className="mt-2 text-xl font-bold text-slate-900">{number(loyaltySummary?.outstanding_points_all_customers).toLocaleString()}</p></div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <input value={loyaltySearch} onChange={(e) => setLoyaltySearch(e.target.value)} placeholder="Search customer, reference or points description" className="w-full max-w-md rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <span className="text-xs text-slate-500">As of {loyaltySummary?.as_of ? new Date(loyaltySummary.as_of).toLocaleString('en-KE') : '—'} · first 100 records</span>
+            </div>
+            <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full min-w-[850px] text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-3">Date</th><th className="px-3 py-3">Customer</th><th className="px-3 py-3">Activity</th><th className="px-3 py-3 text-right">Points</th><th className="px-3 py-3 text-right">Previous</th><th className="px-3 py-3 text-right">New balance</th><th className="px-3 py-3">Reference</th></tr></thead>
+                <tbody>
+                  {filteredLoyaltyRows.map((row) => <tr key={row.point_transaction_id} className="border-t border-slate-100">
+                    <td className="px-3 py-3 text-slate-600">{row.created_at ? new Date(row.created_at).toLocaleString('en-KE') : '—'}</td>
+                    <td className="px-3 py-3 text-slate-700">{[row.user?.first_name,row.user?.last_name].filter(Boolean).join(' ') || `Customer #${row.user_id}`}</td>
+                    <td className="px-3 py-3"><div className="font-semibold capitalize text-slate-800">{row.transaction_type}</div><div className="text-[11px] text-slate-500">{row.description || '—'}</div></td>
+                    <td className={`px-3 py-3 text-right font-semibold ${Number(row.points) < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>{Number(row.points || 0).toLocaleString()}</td>
+                    <td className="px-3 py-3 text-right text-slate-600">{number(row.previous_balance).toLocaleString()}</td>
+                    <td className="px-3 py-3 text-right font-semibold text-slate-900">{number(row.new_balance).toLocaleString()}</td>
+                    <td className="px-3 py-3 text-slate-600">{row.reference_type || '—'}{row.reference_id ? ` #${row.reference_id}` : ''}</td>
+                  </tr>)}
+                  {!filteredLoyaltyRows.length && <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-500">No points activity matches this period or search.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
           <section className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 text-sm text-blue-950">
             <div className="flex items-start gap-3">

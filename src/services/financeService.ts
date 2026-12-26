@@ -22,7 +22,7 @@ export interface Transaction {
   transaction_ref: string;
   order_id?: string;
   user_id?: string;
-  transaction_type: 'payment' | 'refund' | 'payout' | 'fee' | 'commission';
+  transaction_type: 'payment' | 'refund' | 'payout' | 'fee' | 'commission' | 'topup';
   amount: number;
   currency: string;
   status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled' | 'refunded';
@@ -64,6 +64,44 @@ export async function getTransactionById(transactionId: string): Promise<ApiResp
     return res.data;
   } catch (error: any) {
     throw new Error(error?.response?.data?.error || 'Failed to fetch transaction details');
+  }
+}
+
+
+// ============================================
+// PESAPAL ORDER RECONCILIATION
+// System-recorded orders and gateway payment rows; not a live merchant balance.
+// ============================================
+export async function getPesapalReconciliation(filters?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  search?: string;
+  start_date?: string;
+  end_date?: string;
+}): Promise<any> {
+  try {
+    const res = await api.get('/v1/admin/finance/pesapal-reconciliation', { params: filters });
+    return res.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to fetch Pesapal reconciliation');
+  }
+}
+
+
+export async function getLoyaltyTransactions(filters?: {
+  page?: number;
+  limit?: number;
+  type?: string;
+  search?: string;
+  start_date?: string;
+  end_date?: string;
+}): Promise<any> {
+  try {
+    const res = await api.get('/v1/admin/finance/loyalty-transactions', { params: filters });
+    return res.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to fetch loyalty points history');
   }
 }
 
@@ -177,7 +215,7 @@ export interface Payout {
   entity_name?: string;
   amount: number;
   method: 'bank_transfer' | 'mpesa';
-  status: 'pending' | 'approved' | 'rejected' | 'processing' | 'completed' | 'failed';
+  status: 'pending' | 'approved' | 'rejected' | 'processing' | 'completed' | 'failed' | 'voided';
   description?: string;
   rejection_reason?: string;
   phone_number?: string;
@@ -186,6 +224,9 @@ export interface Payout {
   approved_by?: string;
   approved_at?: string;
   processed_at?: string;
+  voided_by?: string;
+  voided_at?: string;
+  void_reason?: string;
   created_at: string;
 }
 
@@ -250,6 +291,18 @@ export async function completePayout(payoutId: string, gateway_reference: string
     return res.data;
   } catch (error: any) {
     throw new Error(error?.response?.data?.error || 'Failed to mark payout paid');
+  }
+}
+
+export async function voidPayout(payoutId: string, reason: string): Promise<ApiResponse> {
+  try {
+    const res = await api.post(`/v1/admin/finance/payouts/${payoutId}/void`, {
+      reason,
+      confirm_no_external_payment: true,
+    });
+    return res.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to void payout');
   }
 }
 
