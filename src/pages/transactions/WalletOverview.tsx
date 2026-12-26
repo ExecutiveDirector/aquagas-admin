@@ -39,7 +39,7 @@ const WalletOverview: React.FC = () => {
   const download = async () => {
     try {
       const { data } = await getWalletActivity({ page: 1, limit: 1000, channel: channel || undefined });
-      const head = ['Date', 'Record', 'Type', 'Direction', 'Account type', 'Account', 'Channel', 'Amount (KES)', 'Status', 'Reference', 'Order'];
+      const head = ['Date', 'Record', 'Type', 'Direction', 'Account type', 'Account', 'Channel', 'Amount (KES)', 'Status', 'Pesapal code', 'Reference', 'Order'];
       const lines = data.map((r) => [r.happened_at, `${r.source} ${r.record_id}`, r.type, r.direction, r.account_type, r.account_name,
         r.channel, r.amount, r.status, r.reference, r.order_id]);
       // A leading =, +, - or @ would be run as a formula by spreadsheet apps.
@@ -105,7 +105,7 @@ const WalletOverview: React.FC = () => {
           <table className="w-full text-sm whitespace-nowrap">
             <thead><tr className="text-left">{['Date', 'Type', 'Account', 'Channel', 'Amount', 'Status', 'Reference', 'Order'].map((h) => <th key={h} className="py-2 pr-4">{h}</th>)}</tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={8} className="py-3">Loading…</td></tr> : rows.map((r) => (
+              {loading ? <tr><td colSpan={9} className="py-3">Loading…</td></tr> : rows.map((r) => (
                 <tr key={`${r.source}-${r.record_id}`} className="border-t border-gray-200 dark:border-gray-700">
                   <td className="py-2 pr-4">{new Date(r.happened_at).toLocaleString('en-KE')}</td>
                   <td className="py-2 pr-4">{r.source === 'wallet' ? `Wallet ${r.type}` : r.type}</td>
@@ -113,11 +113,12 @@ const WalletOverview: React.FC = () => {
                   <td className="py-2 pr-4">{name(r.channel)}</td>
                   <td className={`py-2 pr-4 font-semibold ${r.direction === 'in' ? 'text-green-600' : 'text-red-600'}`}>{r.direction === 'in' ? '+' : '−'}{money(r.amount)}</td>
                   <td className="py-2 pr-4">{r.status}</td>
+                  <td className="py-2 pr-4 font-mono">{r.pesapal_code || '—'}</td>
                   <td className="py-2 pr-4">{r.reference || '—'}</td>
                   <td className="py-2 pr-4">{r.order_id || '—'}</td>
                 </tr>
               ))}
-              {!loading && !error && rows.length === 0 && <tr><td colSpan={8} className="py-3">No transactions.</td></tr>}
+              {!loading && !error && rows.length === 0 && <tr><td colSpan={9} className="py-3">No transactions.</td></tr>}
             </tbody>
           </table>
         </div>

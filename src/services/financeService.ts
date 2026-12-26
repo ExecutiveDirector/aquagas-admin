@@ -588,6 +588,7 @@ export interface ProviderBalance {
 }
 
 export interface ActivityRow {
+  pesapal_code?: string | null;
   source: 'payment' | 'refund' | 'payout' | 'wallet';
   record_id: number;
   happened_at: string;
