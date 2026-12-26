@@ -67,6 +67,27 @@ export async function getTransactionById(transactionId: string): Promise<ApiResp
   }
 }
 
+
+// ============================================
+// PESAPAL ORDER RECONCILIATION
+// System-recorded orders and gateway payment rows; not a live merchant balance.
+// ============================================
+export async function getPesapalReconciliation(filters?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  search?: string;
+  start_date?: string;
+  end_date?: string;
+}): Promise<ApiResponse> {
+  try {
+    const res = await api.get('/v1/admin/finance/pesapal-reconciliation', { params: filters });
+    return res.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to fetch Pesapal reconciliation');
+  }
+}
+
 // ============================================
 // REFUNDS
 // ============================================
