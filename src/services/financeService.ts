@@ -573,3 +573,48 @@ export async function downloadFinanceExceptions(): Promise<Blob> {
     throw new Error('Failed to download the exceptions list');
   }
 }
+
+// ============================================
+// PROVIDER BALANCES AND COMBINED ACTIVITY
+// ============================================
+
+export interface ProviderBalance {
+  provider: 'sasapay' | 'pesapal';
+  available: boolean;
+  reason?: string;
+  accounts: { label: string; balance: number }[];
+  checked_at?: string;
+  environment?: string;
+}
+
+export interface ActivityRow {
+  source: 'payment' | 'refund' | 'payout' | 'wallet';
+  record_id: number;
+  happened_at: string;
+  type: string;
+  direction: 'in' | 'out';
+  amount: number | string;
+  status: string;
+  channel: string | null;
+  reference: string | null;
+  account_type: string;
+  account_name: string | null;
+  order_id: number | null;
+}
+
+export async function getProviderBalances(): Promise<ProviderBalance[]> {
+  try {
+    return (await api.get('/v1/admin/finance/provider-balances', { timeout: 30000 })).data.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to load provider balances');
+  }
+}
+
+export async function getWalletActivity(params: { page: number; limit: number; channel?: string }):
+  Promise<{ data: ActivityRow[]; pagination: { page: number; total: number; totalPages: number } }> {
+  try {
+    return (await api.get('/v1/admin/finance/activity', { params })).data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to load transaction history');
+  }
+}
