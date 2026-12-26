@@ -588,6 +588,7 @@ export interface ProviderBalance {
 }
 
 export interface ActivityRow {
+  pesapal_code?: string | null;
   source: 'payment' | 'refund' | 'payout' | 'wallet';
   record_id: number;
   happened_at: string;
@@ -642,6 +643,10 @@ export async function confirmPesapalPayment(recordId: number): Promise<{ order_i
   } catch (error: any) {
     throw new Error(error?.response?.data?.error || 'Failed to confirm the payment');
   }
+}
+
+export async function getOrderPaymentCodes(orderId: string): Promise<string[]> {
+  return (await api.get(`/v1/admin/orders/${orderId}/payment-codes`)).data.data;
 }
 
 export interface PesapalCollected {
