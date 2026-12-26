@@ -627,3 +627,32 @@ export async function fetchPesapalReferences(before?: number):
     throw new Error(error?.response?.data?.error || 'Failed to fetch Pesapal codes');
   }
 }
+
+export async function getProviderStatement(): Promise<{ data: any[]; totals: Record<string, any> }> {
+  try {
+    return (await api.get('/v1/admin/finance/provider-statement')).data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to load the Pesapal statement');
+  }
+}
+
+export interface PesapalCollected {
+  payments: number; amount: number; topups: number; net: number;
+  estimated: { payments: number; amount: number; fees: number };
+}
+
+export async function getPesapalCollected(): Promise<PesapalCollected> {
+  try {
+    return (await api.get('/v1/admin/finance/pesapal-collected')).data.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to load Pesapal collections');
+  }
+}
+
+export async function importProviderStatement(lines: unknown[]): Promise<{ added: number; already_imported: number }> {
+  try {
+    return (await api.post('/v1/admin/finance/provider-statement', { provider: 'pesapal', lines }, { timeout: 120000 })).data.data;
+  } catch (error: any) {
+    throw new Error(error?.response?.data?.error || 'Failed to import the statement');
+  }
+}

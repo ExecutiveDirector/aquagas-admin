@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import PesapalStatement from './PesapalStatement';
 import { getProviderBalances, getWalletActivity, type ActivityRow, type ProviderBalance } from '../../services/financeService';
 
 const money = (v: unknown) => `KES ${Number(v || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -82,6 +83,8 @@ const WalletOverview: React.FC = () => {
           ))}
         </div>
       </div>
+
+      <PesapalStatement />
 
       <div className={card}>
         <h3 className="text-lg font-semibold mb-1">Transactions recorded by AquaGas</h3>
