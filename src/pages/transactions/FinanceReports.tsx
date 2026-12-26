@@ -316,18 +316,18 @@ const FinanceReports: React.FC = () => {
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
                 <h3 className="font-bold text-slate-900">Pesapal order placements & system wallet receipts</h3>
-                <p className="mt-1 text-xs text-slate-500">Matches recorded Pesapal payment transactions to AquaGas orders. These are system records, not a live Pesapal merchant balance or settlement statement.</p>
+                <p className="mt-1 text-xs text-slate-500">Matches recorded Pesapal order payments and wallet top-ups to AquaGas order/wallet records. These are system records, not a live Pesapal merchant balance or settlement statement.</p>
               </div>
               <button
                 onClick={() => downloadCsv('aquagas-pesapal-order-payments.csv',
-                  ['Transaction ID','Transaction Ref','Gateway Tracking ID','Order ID','Order Number','Order Status','Customer ID','Customer','Amount (KES)','Gateway Fee (KES)','Recorded Status','Initiated At','Completed At'],
-                  filteredPesapalRows.map((r) => [r.transaction_id,r.transaction_ref,r.gateway_transaction_id,r.order_id,r.order?.order_number,r.order?.order_status,r.user_id,[r.user?.first_name,r.user?.last_name].filter(Boolean).join(' '),r.amount,r.gateway_fee,r.status,r.initiated_at,r.completed_at]))}
+                  ['Transaction ID','Type','Transaction Ref','Gateway Tracking ID','Order ID','Order Number','Order Status','Customer ID','Customer','Amount (KES)','Gateway Fee (KES)','Recorded Status','Initiated At','Completed At'],
+                  filteredPesapalRows.map((r) => [r.transaction_id,r.transaction_type,r.transaction_ref,r.gateway_transaction_id,r.order_id,r.order?.order_number,r.order?.order_status,r.user_id,[r.user?.first_name,r.user?.last_name].filter(Boolean).join(' '),r.amount,r.gateway_fee,r.status,r.initiated_at,r.completed_at]))}
                 disabled={!pesapalRows.length}
                 className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               ><ArrowDownToLine className="h-3.5 w-3.5" /> Export Pesapal CSV</button>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Completed order payments</p><p className="mt-2 text-xl font-bold text-slate-900">{number(pesapalSummary?.recorded_completed_orders)}</p></div>
+              <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Completed Pesapal transactions</p><p className="mt-2 text-xl font-bold text-slate-900">{number(pesapalSummary?.recorded_completed_transactions)}</p></div>
               <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Recorded gross collections</p><p className="mt-2 text-xl font-bold text-slate-900">{money(pesapalSummary?.recorded_gross_collected)}</p></div>
               <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Recorded gateway fees</p><p className="mt-2 text-xl font-bold text-slate-900">{money(pesapalSummary?.recorded_gateway_fees)}</p></div>
               <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Net after recorded fees</p><p className="mt-2 text-xl font-bold text-slate-900">{money(pesapalSummary?.recorded_net_after_gateway_fees)}</p></div>
@@ -338,10 +338,10 @@ const FinanceReports: React.FC = () => {
             </div>
             <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full min-w-[900px] text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-3">Order</th><th className="px-3 py-3">Pesapal reference</th><th className="px-3 py-3">Customer</th><th className="px-3 py-3 text-right">Amount</th><th className="px-3 py-3 text-right">Fee</th><th className="px-3 py-3">Recorded status</th><th className="px-3 py-3">Date</th></tr></thead>
+                <thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-3">Type</th><th className="px-3 py-3">Order</th><th className="px-3 py-3">Pesapal reference</th><th className="px-3 py-3">Customer</th><th className="px-3 py-3 text-right">Amount</th><th className="px-3 py-3 text-right">Fee</th><th className="px-3 py-3">Recorded status</th><th className="px-3 py-3">Date</th></tr></thead>
                 <tbody>
                   {filteredPesapalRows.map((row) => <tr key={row.transaction_id} className="border-t border-slate-100">
-                    <td className="px-3 py-3"><div className="font-semibold text-slate-800">{row.order?.order_number || (row.order_id ? `Order #${row.order_id}` : 'No linked order')}</div><div className="text-[11px] text-slate-500">{row.order?.order_status || '—'}</div></td>
+                    <td className="px-3 py-3 capitalize text-slate-700">{row.transaction_type}</td><td className="px-3 py-3"><div className="font-semibold text-slate-800">{row.order?.order_number || (row.order_id ? `Order #${row.order_id}` : 'No linked order')}</div><div className="text-[11px] text-slate-500">{row.order?.order_status || '—'}</div></td>
                     <td className="px-3 py-3"><div className="font-mono text-slate-800">{row.transaction_ref}</div><div className="max-w-[220px] truncate text-[11px] text-slate-500">{row.gateway_transaction_id || 'No gateway tracking ID saved'}</div></td>
                     <td className="px-3 py-3 text-slate-700">{[row.user?.first_name,row.user?.last_name].filter(Boolean).join(' ') || `Customer #${row.user_id || '—'}`}</td>
                     <td className="px-3 py-3 text-right font-semibold text-slate-900">{money(row.amount)}</td>
@@ -349,7 +349,7 @@ const FinanceReports: React.FC = () => {
                     <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 font-semibold ${row.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{row.status}</span></td>
                     <td className="px-3 py-3 text-slate-600">{row.initiated_at ? new Date(row.initiated_at).toLocaleString('en-KE') : '—'}</td>
                   </tr>)}
-                  {!filteredPesapalRows.length && <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-500">No Pesapal payment records match this period or search.</td></tr>}
+                  {!filteredPesapalRows.length && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500">No Pesapal payment records match this period or search.</td></tr>}
                 </tbody>
               </table>
             </div>
