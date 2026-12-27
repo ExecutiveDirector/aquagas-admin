@@ -113,6 +113,12 @@ const vehicleEmoji = (t: string) => ({ motorcycle: '🏍️', bicycle: '🚲', t
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+/** Says whether the rider was emailed their sign-in details. */
+const reportEmail = (res: { email_sent?: boolean | null }) => {
+  if (res?.email_sent === true) toast.success('Sign-in details emailed to the rider');
+  if (res?.email_sent === false) toast.error('The email was not sent. Use "Reset password" to get one you can share.');
+};
+
 export default function RidersPage() {
   // List state
   const [riders, setRiders]           = useState<Rider[]>([]);
@@ -208,8 +214,9 @@ export default function RidersPage() {
       if (next === rider.current_status) return;
       if (['available', 'offline', 'on_break'].includes(next) && isBusy(rider) &&
           !window.confirm(`${riderName(rider)} is marked ${rider.current_status.replace('_', ' ')}. Change to ${next.replace('_', ' ')} anyway?`)) return;
-      await updateRiderStatus(rider.rider_id, { status: next as any });
+      const res: any = await updateRiderStatus(rider.rider_id, { status: next as any });
       toast.success(`${riderName(rider)} is now ${next.replace('_', ' ')}`);
+      reportEmail(res);
       await fetchRiders();
       if (selectedRider?.rider_id === rider.rider_id) {
         setSelectedRider(prev => prev ? { ...prev, current_status: next as Rider['current_status'] } : prev);
@@ -252,8 +259,9 @@ export default function RidersPage() {
 
   const handleApprove = (riderId: string) =>
     withAction(async () => {
-      await approveRider(riderId);
+      const res: any = await approveRider(riderId);
       toast.success('Rider verified');
+      reportEmail(res);
       await fetchRiders();
     });
 
