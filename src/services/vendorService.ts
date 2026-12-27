@@ -174,12 +174,12 @@ export async function deleteVendor(id: string): Promise<void> {
 }
 
 
-export async function toggleVendorStatus(id: string, active: boolean): Promise<Vendor> {
+export async function toggleVendorStatus(id: string, active: boolean): Promise<Vendor & { email_sent?: boolean | null }> {
   try {
     const action = active ? 'activate' : 'suspend';
     const res = await api.post(`/v1/admin/vendors/${id}/${action}`);
     // Controller returns { message, data: vendor }
-    return res.data.data ?? res.data;
+    return { ...(res.data.data ?? res.data), email_sent: res.data.email_sent };
   } catch (error: any) {
     console.error(`📦 toggleVendorStatus(${id}) error:`, error);
     handleAuthError(error);
@@ -187,10 +187,10 @@ export async function toggleVendorStatus(id: string, active: boolean): Promise<V
   }
 }
 
-export async function approveVendor(id: string): Promise<Vendor> {
+export async function approveVendor(id: string): Promise<Vendor & { email_sent?: boolean | null }> {
   try {
     const res = await api.put(`/v1/admin/vendors/${id}/approve`);
-    return res.data.data ?? res.data;
+    return { ...(res.data.data ?? res.data), email_sent: res.data.email_sent };
   } catch (error: any) {
     console.error(`📦 approveVendor(${id}) error:`, error);
     handleAuthError(error);
