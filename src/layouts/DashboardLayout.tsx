@@ -314,7 +314,7 @@ export default function DashboardLayout() {
     account?.email?.[0]?.toUpperCase() ?? "A";
 
   return (
-    <div className="h-screen w-screen flex overflow-hidden bg-[#F5F7FB]">
+    <div className="ag-admin-shell h-screen w-screen flex overflow-hidden bg-[#F5F7FB]">
 
       {/* =========================================
           MOBILE OVERLAY
@@ -333,6 +333,7 @@ export default function DashboardLayout() {
         className={`
           fixed inset-y-0 left-0 z-50
           flex flex-col
+          ag-admin-sidebar
           w-[260px]
           bg-[#101C2E]
           border-r border-white/10
@@ -469,6 +470,7 @@ export default function DashboardLayout() {
         ===================================== */}
         <header
           className="
+            ag-admin-topbar
             h-[76px] shrink-0
             bg-white/90 backdrop-blur-xl
             border-b border-slate-200/80
@@ -565,7 +567,7 @@ export default function DashboardLayout() {
         {/* =====================================
             PAGE CONTENT
         ===================================== */}
-        <main className="flex-1 overflow-y-auto">
+        <main className="ag-admin-content flex-1 overflow-y-auto">
 
           <motion.div
             initial={{ opacity: 0, y: 8 }}
@@ -573,6 +575,7 @@ export default function DashboardLayout() {
             transition={{ duration: 0.25 }}
             className="
               p-5 sm:p-6 lg:p-8
+              ag-admin-page
               max-w-[1600px]
               mx-auto
               w-full
