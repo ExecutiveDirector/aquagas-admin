@@ -352,6 +352,7 @@ function AddVendorModal({ onClose, onSubmit, loading }: { onClose: () => void; o
             </div>
             <p className="text-[11px] text-gray-400 mt-1">Gas vendors: pickup is free. General vendors: pickup has a flat KES 70 fee.</p>
           </div>
+          <p className="text-[11px] text-gray-400">When you approve the vendor, they are emailed their sign-in details with a new temporary password.</p>
           {fields.map(({ key, label, icon: Icon, type, placeholder }) => (
             <div key={key}>
               <label className="block text-xs font-medium text-gray-600 mb-1.5">{label}</label>
@@ -1656,7 +1657,9 @@ const VendorsPage: React.FC = () => {
       const updated = await toggleVendorStatus(vendor.vendor_id, !vendor.is_active);
       setVendors(prev => prev.map(v => v.vendor_id === vendor.vendor_id ? updated : v));
       if (selectedVendor?.vendor_id === vendor.vendor_id) setSelectedVendor(updated);
-      showToast(`${vendor.business_name} ${!vendor.is_active ? 'activated' : 'deactivated'}`);
+      const done = `${vendor.business_name} ${!vendor.is_active ? 'activated' : 'deactivated'}`;
+      if (updated.email_sent === false) showToast(`${done}, but the email was not sent`, 'error');
+      else showToast(updated.email_sent ? `${done} and emailed` : done);
     } catch {
       showToast('Status update failed', 'error');
     }
@@ -1666,7 +1669,9 @@ const VendorsPage: React.FC = () => {
     try {
       const updated = await approveVendor(vendor.vendor_id);
       setVendors(prev => prev.map(v => v.vendor_id === vendor.vendor_id ? updated : v));
-      showToast(`${vendor.business_name} approved`);
+      const done = `${vendor.business_name} approved`;
+      if (updated.email_sent === false) showToast(`${done}, but the email was not sent`, 'error');
+      else showToast(updated.email_sent ? `${done} and emailed` : done);
     } catch {
       showToast('Approval failed', 'error');
     }
