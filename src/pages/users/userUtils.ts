@@ -112,7 +112,7 @@ export const signupsByMonth = (users: User[]): { month: string; total: number }[
 };
 
 // A leading = + - @ makes spreadsheet programs run a cell as a formula.
-const csvCell = (value: string): string => {
+export const csvCell = (value: string): string => {
   const safe = /^[=+\-@\t\r]/.test(value) && !/^\+[\d ]+$/.test(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
 };
