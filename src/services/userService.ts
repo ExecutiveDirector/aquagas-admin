@@ -16,7 +16,6 @@ export async function listUsers(
     if (search) params.search = search;
     
     const res = await api.get('/v1/admin/users', { params });
-    console.log('👥 Fetched users:', res.data);
     
     const mappedUsers = (res.data.data || []).map((user: any) => {
       const first = user.first_name || '';
@@ -54,7 +53,6 @@ export async function listUsers(
 export async function getUserById(userId: string): Promise<ApiResponse<User>> {
   try {
     const res = await api.get(`/v1/admin/users/${userId}`);
-    console.log('👤 Fetched user details:', res.data);
     
     const user = res.data.data || res.data;
     return {
@@ -83,13 +81,13 @@ export async function createUser(userData: {
   password: string;
   role: 'admin' | 'customer' | 'vendor' | 'rider';
   status?: 'active' | 'inactive';
+  admin_role?: string;
 }): Promise<ApiResponse<User>> {
   try {
     const res = await api.post('/v1/admin/users', {
       ...userData,
       role: userData.role.toLowerCase(),
     });
-    console.log('👥 Created user:', res.data);
     return res.data;
   } catch (error: any) {
     console.error('👥 Create user error:', error);
@@ -113,7 +111,6 @@ export async function updateUser(
       ...updates,
       role: updates.role ? updates.role.toLowerCase() : undefined,
     });
-    console.log('👤 Updated user:', res.data);
     return res.data;
   } catch (error: any) {
     console.error('👤 Update user error:', error);
@@ -142,7 +139,6 @@ export async function updateUserStatus(
 ): Promise<ApiResponse<User>> {
   try {
     const res = await api.put(`/v1/admin/users/${userId}/status`, { status });
-    console.log('👤 Updated user status:', res.data);
     return res.data;
   } catch (error: any) {
     console.error('👤 Update user status error:', error);
@@ -243,7 +239,6 @@ export async function getUserOrders(
     if (status) params.status = status;
     
     const res = await api.get(`/v1/admin/users/${userId}/orders`, { params });
-    console.log('📦 Fetched user orders:', res.data);
     return res.data;
   } catch (error: any) {
     console.error('📦 Get user orders error:', error);

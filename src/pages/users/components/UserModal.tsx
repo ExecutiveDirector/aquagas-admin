@@ -6,8 +6,9 @@ import toast from "react-hot-toast";
 interface Props {
   isOpen:   boolean;
   user?:    User;
+  canManageAdmins: boolean;
   onClose:  () => void;
-  onSave:   (data: Partial<User> & { password?: string }) => Promise<void>;
+  onSave:   (data: Partial<User> & { password?: string; admin_role?: string }) => Promise<void>;
   loading:  boolean;
 }
 
@@ -26,6 +27,14 @@ function Field({
   );
 }
 
+const ADMIN_ROLES = [
+  ["operations_admin", "Operations"],
+  ["support_admin", "Support"],
+  ["finance_admin", "Finance"],
+  ["marketing_admin", "Marketing"],
+  ["super_admin", "Super admin"],
+];
+
 const inputCls = (err?: string) =>
   `w-full h-10 px-3.5 rounded-xl border text-[13.5px] text-slate-800
    placeholder-slate-400 bg-slate-50 focus:bg-white
@@ -38,14 +47,14 @@ const inputCls = (err?: string) =>
 /* ═══════════════════════════════════════════════
    USER MODAL
    ═══════════════════════════════════════════════ */
-const UserModal: React.FC<Props> = ({ isOpen, user, onClose, onSave, loading }) => {
+const UserModal: React.FC<Props> = ({ isOpen, user, canManageAdmins, onClose, onSave, loading }) => {
   const isEditing = !!user;
 
   const [form, setForm] = useState({
     first_name:   "", last_name:    "",
     email:        "", phone_number: "",
-    password:     "", role:         "user",
-    status:       "active",
+    password:     "", role:         "customer",
+    status:       "active", admin_role:   "",
   });
   const [showPwd, setShowPwd] = useState(false);
   const [errors,  setErrors]  = useState<Record<string, string>>({});
@@ -59,8 +68,9 @@ const UserModal: React.FC<Props> = ({ isOpen, user, onClose, onSave, loading }) 
       email:        user?.email        ?? "",
       phone_number: user?.phone_number ?? "",
       password:     "",
-      role:         user?.role   ?? "user",
+      role:         user?.role   ?? "customer",
       status:       user?.status ?? "active",
+      admin_role:   "",
     });
     setErrors({});
   }, [isOpen, user]);
@@ -70,6 +80,8 @@ const UserModal: React.FC<Props> = ({ isOpen, user, onClose, onSave, loading }) 
     setErrors(p => ({ ...p, [k]: "" }));
   };
 
+  const needsAdminRole = form.role === "admin" && user?.role !== "admin";
+
   const validate = () => {
     const e: Record<string, string> = {};
     if (!form.first_name.trim()) e.first_name = "Required";
@@ -78,6 +90,7 @@ const UserModal: React.FC<Props> = ({ isOpen, user, onClose, onSave, loading }) 
       e.email = "Email or phone number required";
     if (!isEditing && !form.password) e.password = "Required for new users";
     if (!form.role)   e.role   = "Required";
+    if (needsAdminRole && !form.admin_role) e.admin_role = "Choose an admin type";
     if (!form.status) e.status = "Required";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -95,6 +108,7 @@ const UserModal: React.FC<Props> = ({ isOpen, user, onClose, onSave, loading }) 
       password:     form.password    || undefined,
       role:         form.role   as any,
       status:       form.status as any,
+      admin_role:   needsAdminRole ? form.admin_role : undefined,
     });
   };
 
@@ -182,8 +196,8 @@ const UserModal: React.FC<Props> = ({ isOpen, user, onClose, onSave, loading }) 
             <Field label="Role" error={errors.role}>
               <select className={inputCls(errors.role)}
                 value={form.role} onChange={e => set("role", e.target.value)}>
-                <option value="user">User</option>
-                <option value="admin">Admin</option>
+                <option value="customer">Customer</option>
+                {(canManageAdmins || user?.role === "admin") && <option value="admin">Admin</option>}
                 <option value="vendor">Vendor</option>
                 <option value="rider">Rider</option>
               </select>
@@ -193,10 +207,26 @@ const UserModal: React.FC<Props> = ({ isOpen, user, onClose, onSave, loading }) 
                 value={form.status} onChange={e => set("status", e.target.value)}>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
-                <option value="suspended">Suspended</option>
               </select>
             </Field>
           </div>
+
+          {needsAdminRole && (
+            <Field label="Admin type" error={errors.admin_role}>
+              <select className={inputCls(errors.admin_role)}
+                value={form.admin_role} onChange={e => set("admin_role", e.target.value)}>
+                <option value="">Choose…</option>
+                {ADMIN_ROLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </Field>
+          )}
+
+          {!isEditing && (form.role === "vendor" || form.role === "rider") && (
+            <p className="text-[12px] text-amber-700 bg-amber-50 rounded-xl px-3.5 py-2.5">
+              This creates a sign-in account only. To set up a {form.role} who can work, use the
+              {form.role === "vendor" ? " Vendors" : " Riders"} page.
+            </p>
+          )}
         </form>
 
         {/* Footer */}
