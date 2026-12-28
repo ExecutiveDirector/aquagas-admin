@@ -94,11 +94,11 @@ function RoleBadge({ role }: { role?: string }) {
     admin:  "bg-violet-50 text-violet-700 border border-violet-100",
     vendor: "bg-blue-50 text-blue-700 border border-blue-100",
     rider:  "bg-cyan-50 text-cyan-700 border border-cyan-100",
-    user:   "bg-slate-100 text-slate-600 border border-slate-200",
+    customer: "bg-sky-50 text-sky-700 border border-sky-100",
   };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${map[r] ?? "bg-slate-100 text-slate-600 border border-slate-200"}`}>
-      {role ? role.charAt(0).toUpperCase() + role.slice(1) : "User"}
+      {role ? role.charAt(0).toUpperCase() + role.slice(1) : "Customer"}
     </span>
   );
 }
@@ -204,7 +204,7 @@ const UserDetailsModal: React.FC<Props> = ({ isOpen, user, onClose }) => {
   const lastLogin = user.last_login_at ?? user.lastLogin;
 
   // Order stats
-  const totalSpent   = orders.filter(o => ["delivered","completed"].includes(o.order_status?.toLowerCase())).reduce((s,o) => s + (o.total_amount || 0), 0);
+  const totalSpent   = orders.filter(o => ["delivered","completed"].includes(o.order_status?.toLowerCase())).reduce((s,o) => s + Number(o.total_amount || 0), 0);
   const delivered    = orders.filter(o => ["delivered","completed"].includes(o.order_status?.toLowerCase())).length;
   //const pending      = orders.filter(o => o.order_status?.toLowerCase() === "pending").length;
 

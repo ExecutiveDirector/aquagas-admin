@@ -1,78 +1,48 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Users, UserCheck, UserX, ShieldCheck, RefreshCw, Plus } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { BarChart3, LayoutGrid, List, RefreshCw, Search, UserPlus, X } from "lucide-react";
+import toast from "react-hot-toast";
 import type { UpdateUserData, User } from "../../types";
 
-import UserModal        from "./components/UserModal";
+import UserModal from "./components/UserModal";
 import UserDetailsModal from "./components/UserDetailsModal";
-import ConfirmDeleteModal from "./components/ConfirmDeleteModal";
-import UserTable        from "./components/UserTable";
-import ExportButton     from "./components/ExportButton";
-
-import toast from "react-hot-toast";
+import UserTable from "./components/UserTable";
+import UserOverview from "./components/UserOverview";
+import ExportButton, { exportCsv } from "./components/ExportButton";
 import {
-  listUsers, createUser, updateUser,
-  deleteUser, toggleUserStatus,
-} from "../../services/userService";
+  type Filters, NO_FILTERS, ROLE_LABELS, type RoleKey, type SortDir, type SortKey,
+  duplicateNameIds, filterUsers, fullName, sortUsers,
+} from "./userUtils";
+import { createUser, listUsers, updateUser, updateUserStatus } from "../../services/userService";
+import { getAccount, isSuperAdmin } from "../../services/authService";
 
-/* ─── helper ─────────────────────────────────── */
-const getFullName = (u: User) => {
-  if (u.fullName) return u.fullName;
-  return `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || "—";
-};
+const errorText = (err: any, fallback: string) => err?.response?.data?.error || err?.message || fallback;
 
-/* ─── stat card ──────────────────────────────── */
-function StatCard({
-  label, value, icon: Icon, color, sub,
-}: {
-  label: string; value: number; icon: React.ElementType;
-  color: "indigo" | "emerald" | "rose" | "violet"; sub?: string;
-}) {
-  const palette = {
-    indigo:  { bg: "bg-indigo-50",  icon: "bg-indigo-100 text-indigo-600",  val: "text-indigo-700"  },
-    emerald: { bg: "bg-emerald-50", icon: "bg-emerald-100 text-emerald-600", val: "text-emerald-700" },
-    rose:    { bg: "bg-rose-50",    icon: "bg-rose-100 text-rose-600",       val: "text-rose-700"    },
-    violet:  { bg: "bg-violet-50",  icon: "bg-violet-100 text-violet-600",   val: "text-violet-700"  },
-  }[color];
-
-  return (
-    <div className={`rounded-2xl p-5 ${palette.bg} border border-white shadow-sm`}>
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-[12px] font-semibold uppercase tracking-widest text-slate-500 mb-1">{label}</p>
-          <p className={`text-3xl font-black ${palette.val} leading-none`}>{value.toLocaleString()}</p>
-          {sub && <p className="text-[11px] text-slate-400 mt-1.5">{sub}</p>}
-        </div>
-        <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${palette.icon}`}>
-          <Icon className="w-5 h-5" />
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════
-   USERS PAGE
-   ═══════════════════════════════════════════════ */
 const UsersPage: React.FC = () => {
-  const [users,         setUsers]         = useState<User[]>([]);
-  const [loading,       setLoading]       = useState(false);
-  const [searchTerm,    setSearchTerm]    = useState("");
-  const [statusFilter,  setStatusFilter]  = useState("");
-  const [roleFilter,    setRoleFilter]    = useState("");
+  const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "joined", dir: "desc" });
+  const [view, setView] = useState<"list" | "grid">("list");
+  const [showChart, setShowChart] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [editing, setEditing] = useState<{ user?: User } | null>(null);
+  const [viewing, setViewing] = useState<User | undefined>();
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const [showUserModal,    setShowUserModal]    = useState(false);
-  const [showDetailsModal, setShowDetailsModal] = useState(false);
-  const [showDeleteModal,  setShowDeleteModal]  = useState(false);
-  const [selectedUser,     setSelectedUser]     = useState<User | undefined>();
+  const ownEmail = String(getAccount()?.email ?? "").toLowerCase();
+  const isSelf = (u: User) => !!ownEmail && (u.email ?? "").toLowerCase() === ownEmail;
 
-  /* ── fetch ── */
   const fetchUsers = async () => {
     try {
       setLoading(true);
       const res = await listUsers();
       setUsers(res.data || []);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error || "Failed to load users");
+      setSelected(new Set());
+    } catch (err) {
+      toast.error(errorText(err, "Failed to load users"));
     } finally {
       setLoading(false);
     }
@@ -80,264 +50,299 @@ const UsersPage: React.FC = () => {
 
   useEffect(() => { fetchUsers(); }, []);
 
-  /* ── filter ── */
-  const filteredUsers = useMemo(() => {
-    let list = [...users];
-    if (searchTerm) {
-      const q = searchTerm.toLowerCase();
-      list = list.filter(u =>
-        getFullName(u).toLowerCase().includes(q) ||
-        (u.email ?? "").toLowerCase().includes(q) ||
-        (u.phone_number ?? "").toLowerCase().includes(q)
-      );
-    }
-    if (statusFilter) list = list.filter(u => u.status?.toLowerCase() === statusFilter);
-    if (roleFilter)   list = list.filter(u => u.role?.toLowerCase()   === roleFilter);
-    return list;
-  }, [users, searchTerm, statusFilter, roleFilter]);
+  // "/" focuses search, "n" opens a new user
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
+      if (editing || viewing) return;
+      if (e.key === "/") { e.preventDefault(); searchRef.current?.focus(); }
+      if (e.key.toLowerCase() === "n") { e.preventDefault(); setEditing({}); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [editing, viewing]);
 
-  /* ── stats ── */
-  const stats = useMemo(() => ({
-    total:    users.length,
-    active:   users.filter(u => u.status === "active").length,
-    inactive: users.filter(u => u.status === "inactive").length,
-    admins:   users.filter(u => u.role   === "admin").length,
-  }), [users]);
+  const duplicates = useMemo(() => duplicateNameIds(users), [users]);
+  const filtered = useMemo(
+    () => sortUsers(filterUsers(users, filters, duplicates), sort.key, sort.dir),
+    [users, filters, duplicates, sort],
+  );
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const current = Math.min(page, pages);
+  const rows = filtered.slice((current - 1) * pageSize, current * pageSize);
+  const selectedUsers = users.filter(u => selected.has(String(u.id)));
 
-  /* ── save ── */
-  const handleSaveUser = async (data: Partial<User> & { password?: string }) => {
+  // Changing what is shown clears the selection, so bulk actions never touch hidden rows.
+  const applyFilters = (next: Filters) => { setFilters(next); setPage(1); setSelected(new Set()); };
+
+  const handleSort = (key: SortKey) => {
+    setSort(s => ({ key, dir: s.key === key && s.dir === "asc" ? "desc" : "asc" }));
+    setPage(1);
+  };
+
+  const handleSelect = (ids: string[], on: boolean) =>
+    setSelected(prev => {
+      const next = new Set(prev);
+      ids.forEach(id => (on ? next.add(id) : next.delete(id)));
+      return next;
+    });
+
+  const handleSaveUser = async (data: Partial<User> & { password?: string; admin_role?: string }) => {
     try {
-      setLoading(true);
-      if (selectedUser) {
-        const payload: Partial<UpdateUserData> = {
-          fullName:     data.fullName,
-          email:        data.email,
+      setSaving(true);
+      if (editing?.user) {
+        const payload: Partial<UpdateUserData> & { admin_role?: string } = {
+          fullName: data.fullName,
+          email: data.email,
           phone_number: data.phone_number,
-          ...(data.role   && { role:   data.role.toLowerCase()   as any }),
-          ...(data.status && { status: data.status.toLowerCase() as any }),
+          ...(data.role && { role: data.role as any }),
+          ...(data.status && { status: data.status as any }),
           ...(data.password && { password: data.password }),
+          ...(data.admin_role && { admin_role: data.admin_role }),
         };
-        await updateUser(selectedUser.id, payload);
+        await updateUser(editing.user.id!, payload);
         toast.success("User updated");
       } else {
-        const { fullName, email, phone_number, password, role, status } = data;
-        if (!fullName || (!email && !phone_number) || !password || !role)
-          throw new Error("Missing required fields");
+        const { fullName, email, phone_number, password, role, status, admin_role } = data;
+        if (!fullName || (!email && !phone_number) || !password || !role) throw new Error("Missing required fields");
         await createUser({
           fullName, email, phone_number, password,
-          role:   role.toLowerCase()             as any,
-          status: (status || "active").toLowerCase() as any,
+          role: role as any,
+          status: (status || "active") as any,
+          ...(admin_role && { admin_role }),
         });
         toast.success("User created");
       }
+      setEditing(null);
       await fetchUsers();
-      setShowUserModal(false);
-      setSelectedUser(undefined);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error || err.message || "Failed to save user");
+    } catch (err) {
+      toast.error(errorText(err, "Failed to save user"));
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  /* ── delete ── */
-  const handleDeleteUser = async () => {
-    if (!selectedUser) return;
-    try {
-      setLoading(true);
-      await deleteUser(selectedUser.id);
-      await fetchUsers();
-      setShowDeleteModal(false);
-      setSelectedUser(undefined);
-      toast.success("User deleted");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error || "Failed to delete user");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  /* ── toggle status ── */
   const handleToggleStatus = async (user: User) => {
+    const next = user.status === "active" ? "inactive" : "active";
+    if (next === "inactive" && !window.confirm(`Deactivate ${fullName(user)}? They will not be able to sign in.`)) return;
     try {
-      const next = user.status === "active" ? "inactive" : "active";
-      await toggleUserStatus(user.id, next as any);
-      await fetchUsers();
+      await updateUserStatus(user.id!, next);
       toast.success(`User ${next === "active" ? "activated" : "deactivated"}`);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error || "Failed to update status");
+      await fetchUsers();
+    } catch (err) {
+      toast.error(errorText(err, "Failed to update status"));
     }
   };
 
-  /* ── render ── */
-  return (
-    <div className="space-y-7">
+  const handleBulkStatus = async (status: "active" | "inactive") => {
+    const targets = selectedUsers.filter(u => u.status !== status && !(status === "inactive" && isSelf(u)));
+    if (targets.length === 0) { toast("Nothing to change"); return; }
+    const verb = status === "active" ? "Activate" : "Deactivate";
+    if (!window.confirm(`${verb} ${targets.length} ${targets.length === 1 ? "account" : "accounts"}?`)) return;
+    setSaving(true);
+    let failed = 0;
+    for (const u of targets) {
+      try { await updateUserStatus(u.id!, status); } catch { failed++; }
+    }
+    setSaving(false);
+    if (failed) toast.error(`${failed} of ${targets.length} could not be updated`);
+    else toast.success(`${targets.length} ${status === "active" ? "activated" : "deactivated"}`);
+    await fetchUsers();
+  };
 
-      {/* ── Page header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+  const active = !!(filters.search || filters.status || filters.role || filters.duplicatesOnly);
+  const control = "h-10 rounded-xl border border-slate-200 bg-slate-50 text-[13px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-300";
+
+  return (
+    <>
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h2 className="text-[22px] font-black text-slate-800 leading-tight">Users</h2>
-          <p className="text-[13px] text-slate-400 mt-0.5">
-            Manage customers, vendors, riders and administrators
-          </p>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Users</h2>
+          <p className="text-[13px] text-slate-500 mt-1">Manage customers, vendors, riders and administrators in one place.</p>
         </div>
-        <div className="flex items-center gap-2.5">
-          <ExportButton users={filteredUsers} />
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => { setSelectedUser(undefined); setShowUserModal(true); }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl
-                       bg-orange-500 text-white text-[13.5px] font-semibold
-                       hover:bg-orange-600 active:scale-[0.97]
-                       shadow-md shadow-orange-200 transition-all"
+            type="button"
+            onClick={() => setShowChart(s => !s)}
+            aria-pressed={showChart}
+            className={`inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border text-[13px] font-medium shadow-sm transition
+                        ${showChart ? "bg-indigo-50 border-indigo-300 text-indigo-700" : "bg-white border-slate-200 text-slate-700 hover:border-indigo-300"}`}
           >
-            <Plus className="w-4 h-4" />
-            Add User
+            <BarChart3 className="w-4 h-4" /> Insights
+          </button>
+          <ExportButton filtered={filtered} all={users} />
+          <button
+            type="button"
+            onClick={() => setEditing({})}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600 text-white text-[13px] font-semibold shadow-md shadow-indigo-200 transition"
+          >
+            <UserPlus className="w-4 h-4" /> Add User
           </button>
         </div>
       </div>
 
-      {/* ── Stats row ── */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard label="Total Users"    value={stats.total}    icon={Users}      color="indigo"  sub="All registered accounts" />
-        <StatCard label="Active"         value={stats.active}   icon={UserCheck}  color="emerald" sub="Currently enabled" />
-        <StatCard label="Inactive"       value={stats.inactive} icon={UserX}      color="rose"    sub="Disabled accounts" />
-        <StatCard label="Administrators" value={stats.admins}   icon={ShieldCheck} color="violet" sub="Admin-role users" />
-      </div>
+      <UserOverview
+        users={users}
+        filters={filters}
+        duplicateCount={duplicates.size}
+        showChart={showChart}
+        onFilter={applyFilters}
+      />
 
-      {/* ── Filter bar ── */}
-      <div className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-4">
-        <div className="flex flex-col md:flex-row gap-3">
-
-          {/* Search */}
-          <div className="relative flex-1">
-            <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
-              fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Search by name, email or phone…"
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200
-                         text-[13.5px] text-slate-700 placeholder-slate-400 bg-slate-50
-                         focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400
-                         transition"
-            />
-            {searchTerm && (
-              <button onClick={() => setSearchTerm("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            )}
-          </div>
-
-          {/* Status filter */}
+      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-3 sm:p-4 flex flex-col md:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400 pointer-events-none" />
+          <input
+            ref={searchRef}
+            value={filters.search}
+            onChange={e => applyFilters({ ...filters, search: e.target.value })}
+            placeholder="Search by name, email, phone or #ID…"
+            aria-label="Search users"
+            className={`${control} w-full pl-10 pr-10`}
+          />
+          {filters.search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => applyFilters({ ...filters, search: "" })}
+              className="absolute right-3 top-3 text-slate-400 hover:text-slate-700"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        <div className="flex gap-2">
           <select
-            value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50
-                       text-[13.5px] text-slate-600 focus:outline-none focus:ring-2
-                       focus:ring-indigo-300 focus:border-indigo-400 transition min-w-[150px]"
+            aria-label="Filter by status"
+            value={filters.status}
+            onChange={e => applyFilters({ ...filters, status: e.target.value as Filters["status"] })}
+            className={`${control} px-3 flex-1 min-w-0 md:min-w-[140px]`}
           >
-            <option value="">All Statuses</option>
+            <option value="">All statuses</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
-            <option value="suspended">Suspended</option>
           </select>
-
-          {/* Role filter */}
           <select
-            value={roleFilter}
-            onChange={e => setRoleFilter(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50
-                       text-[13.5px] text-slate-600 focus:outline-none focus:ring-2
-                       focus:ring-indigo-300 focus:border-indigo-400 transition min-w-[140px]"
+            aria-label="Filter by role"
+            value={filters.role}
+            onChange={e => applyFilters({ ...filters, role: e.target.value as Filters["role"] })}
+            className={`${control} px-3 flex-1 min-w-0 md:min-w-[140px]`}
           >
-            <option value="">All Roles</option>
-            <option value="user">User</option>
-            <option value="admin">Admin</option>
-            <option value="vendor">Vendor</option>
-            <option value="rider">Rider</option>
+            <option value="">All roles</option>
+            {(Object.keys(ROLE_LABELS) as RoleKey[]).map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
           </select>
-
-          {/* Refresh */}
+          <div className="hidden md:flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+            {([["list", List], ["grid", LayoutGrid]] as const).map(([mode, Icon]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-label={`${mode === "list" ? "List" : "Grid"} view`}
+                aria-pressed={view === mode}
+                onClick={() => setView(mode)}
+                className={`w-8 rounded-lg flex items-center justify-center ${view === mode ? "bg-white text-indigo-600 shadow-sm" : "text-slate-400"}`}
+              >
+                <Icon className="w-4 h-4" />
+              </button>
+            ))}
+          </div>
           <button
+            type="button"
+            aria-label="Refresh"
             onClick={fetchUsers}
             disabled={loading}
-            className="h-10 w-10 flex items-center justify-center rounded-xl border border-slate-200
-                       bg-slate-50 text-slate-500 hover:bg-slate-100 transition shrink-0
-                       disabled:opacity-50"
+            className={`${control} w-10 shrink-0 flex items-center justify-center hover:bg-slate-100 disabled:opacity-50`}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
+      </div>
 
-        {/* Active filter chips */}
-        {(searchTerm || statusFilter || roleFilter) && (
-          <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">Filters:</span>
-            {searchTerm && <Chip label={`"${searchTerm}"`} onRemove={() => setSearchTerm("")} />}
-            {statusFilter && <Chip label={`Status: ${statusFilter}`} onRemove={() => setStatusFilter("")} />}
-            {roleFilter   && <Chip label={`Role: ${roleFilter}`}     onRemove={() => setRoleFilter("")}   />}
-            <button onClick={() => { setSearchTerm(""); setStatusFilter(""); setRoleFilter(""); }}
-              className="ml-auto text-[12px] text-indigo-500 hover:text-indigo-700 font-medium transition">
-              Clear all
+      {selectedUsers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-900 text-white px-4 py-3 text-[13px]">
+          <span className="font-semibold mr-auto">{selectedUsers.length} selected</span>
+          <button type="button" disabled={saving} onClick={() => handleBulkStatus("active")} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 font-medium disabled:opacity-50">Activate</button>
+          <button type="button" disabled={saving} onClick={() => handleBulkStatus("inactive")} className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 font-medium disabled:opacity-50">Deactivate</button>
+          <button type="button" onClick={() => exportCsv(selectedUsers)} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 font-medium">Export</button>
+          <button type="button" onClick={() => setSelected(new Set())} className="px-2 py-1.5 text-slate-300 hover:text-white">Clear</button>
+        </div>
+      )}
+
+      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="px-5 py-4 flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[15px] font-bold text-slate-900">
+              {filters.duplicatesOnly ? "Accounts that share a name" : "All Users"}
+            </h3>
+            <p className="text-[12px] text-slate-500">
+              {loading ? "Loading…" : `${filtered.length} ${filtered.length === 1 ? "user" : "users"} found`}
+              {filters.duplicatesOnly && " · check before assuming they are the same person"}
+            </p>
+          </div>
+          {active && (
+            <button type="button" onClick={() => applyFilters(NO_FILTERS)} className="text-[12px] font-medium text-indigo-600 hover:text-indigo-800 shrink-0">
+              Clear filters
             </button>
+          )}
+        </div>
+
+        <UserTable
+          users={rows}
+          view={view}
+          isLoading={loading}
+          selected={selected}
+          duplicates={duplicates}
+          sortKey={sort.key}
+          sortDir={sort.dir}
+          isSelf={isSelf}
+          onSort={handleSort}
+          onSelect={handleSelect}
+          onViewDetails={setViewing}
+          onEdit={user => setEditing({ user })}
+          onToggleStatus={handleToggleStatus}
+        />
+
+        {!loading && filtered.length > 0 && (
+          <div className="px-5 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-[12px] text-slate-500">
+            <div className="flex items-center gap-3">
+              <span>
+                Showing {(current - 1) * pageSize + 1}–{Math.min(current * pageSize, filtered.length)} of {filtered.length}
+              </span>
+              <label className="flex items-center gap-1.5">
+                Rows:
+                <select
+                  value={pageSize}
+                  onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}
+                  className="rounded-lg border border-slate-200 bg-white px-1.5 py-1"
+                >
+                  {[12, 25, 50].map(n => <option key={n}>{n}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={current <= 1} onClick={() => setPage(current - 1)} className="px-3 py-1.5 rounded-lg border border-slate-200 font-medium disabled:opacity-40">Previous</button>
+              <span className="tabular-nums">{current} / {pages}</span>
+              <button type="button" disabled={current >= pages} onClick={() => setPage(current + 1)} className="px-3 py-1.5 rounded-lg border border-slate-200 font-medium disabled:opacity-40">Next</button>
+            </div>
           </div>
         )}
       </div>
 
-      {/* ── Table ── */}
-      <UserTable
-        users={filteredUsers}
-        isLoading={loading}
-        onEdit={user => { setSelectedUser(user); setShowUserModal(true); }}
-        onDelete={user => { setSelectedUser(user); setShowDeleteModal(true); }}
-        onToggleStatus={handleToggleStatus}
-        onViewDetails={user => { setSelectedUser(user); setShowDetailsModal(true); }}
-      />
-
-      {/* ── Modals ── */}
-      <UserModal
-        isOpen={showUserModal}
-        user={selectedUser}
-        onClose={() => { setShowUserModal(false); setSelectedUser(undefined); }}
-        onSave={handleSaveUser}
-        loading={loading}
-      />
-      <UserDetailsModal
-        isOpen={showDetailsModal}
-        user={selectedUser}
-        onClose={() => { setShowDetailsModal(false); setSelectedUser(undefined); }}
-      />
-      <ConfirmDeleteModal
-        isOpen={showDeleteModal}
-        user={selectedUser}
-        onClose={() => { setShowDeleteModal(false); setSelectedUser(undefined); }}
-        onConfirm={handleDeleteUser}
-        loading={loading}
-      />
     </div>
+
+      {/* Outside the spaced column, so the overlays get no top margin */}
+      <UserModal
+        isOpen={!!editing}
+        user={editing?.user}
+        canManageAdmins={isSuperAdmin()}
+        onClose={() => setEditing(null)}
+        onSave={handleSaveUser}
+        loading={saving}
+      />
+      <UserDetailsModal isOpen={!!viewing} user={viewing as any} onClose={() => setViewing(undefined)} />
+    </>
   );
 };
-
-/* ─── tiny filter chip ───────────────────────── */
-function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg
-                     bg-indigo-50 text-indigo-700 text-[12px] font-medium border border-indigo-100">
-      {label}
-      <button onClick={onRemove} className="text-indigo-400 hover:text-indigo-600 transition">
-        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-    </span>
-  );
-}
 
 export default UsersPage;
