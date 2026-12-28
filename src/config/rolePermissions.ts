@@ -35,6 +35,7 @@ export const PAGE_ACCESS: Record<string, AdminRole[]> = {
   '/': ALL_ROLES,
   '/users': ['super_admin', 'operations_admin', 'support_admin'],
   '/vendors': ['super_admin', 'operations_admin'],
+  '/invitations': ['super_admin', 'operations_admin', 'support_admin', 'marketing_admin'],
   '/riders': ['super_admin', 'operations_admin'],
   '/orders': ['super_admin', 'operations_admin', 'support_admin'],
   '/products': ['super_admin', 'operations_admin'],

@@ -27,6 +27,7 @@ import {
   ChevronRight,
   Shield,
   Megaphone,
+  Send,
   Plug,
 } from "lucide-react";
 
@@ -34,6 +35,7 @@ import { motion } from "framer-motion";
 
 import AdminHome from "../pages/home/AdminHome";
 import UsersPage from "../pages/users/UsersPage";
+import InvitationsPage from "../pages/invitations/InvitationsPage";
 import RidersPage from "../pages/riders/RidersPage";
 import VendorsPage from "../pages/vendors/VendorsPage";
 import NotificationsPage from "../pages/notifications/NotificationsPage";
@@ -74,6 +76,7 @@ const NAV_OPERATIONS = [
 
 const NAV_MANAGEMENT = [
   { name: "Users", href: "/users", icon: Users },
+  { name: "Invitations", href: "/invitations", icon: Send },
   { name: "Products", href: "/products", icon: Package },
   { name: "Vendor Outreach", href: "/outreach", icon: Megaphone },
   { name: "Wholesaler Sync", href: "/wholesaler-sync", icon: RefreshCw },
@@ -257,6 +260,9 @@ export default function DashboardLayout() {
 
       case "/users":
         return <UsersPage />;
+
+      case "/invitations":
+        return <InvitationsPage />;
 
       case "/riders":
         return <RidersPage />;
